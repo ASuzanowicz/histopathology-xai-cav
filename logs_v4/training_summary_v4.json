@@ -1,5 +1,22 @@
 {
-  "experiment_name": "V4_stage1_positive_control_clean_bg",
+  "mode": "train_and_eval",
+  "seed": 42,
+  "device": "cuda",
+  "datasets_dir": "datasets_v4",
+  "best_epoch": 10,
+  "epochs_ran": 15,
+  "best_val_loss": 1e-06,
+  "best_val_acc_pct": 100.0,
+  "best_model_path": "models_v4\\custom_cnn_v4_best.pth",
+  "learning_curves_path": "logs_v4\\learning_curves_v4.png",
+  "hyperparameters": {
+    "batch_size": 32,
+    "learning_rate": 0.0005,
+    "weight_decay": 0.0001,
+    "max_epochs": 30,
+    "min_epochs": 8,
+    "patience": 5
+  },
   "model_config": {
     "conv_channels": [
       32,
@@ -10,12 +27,80 @@
     "mlp_dim": 32,
     "dropout_p": 0.3
   },
-  "flat_dim": 4096,
-  "best_epoch": 28,
-  "best_val_loss": 3.1789128721963303e-09,
-  "model_path": "D:\\Magisterka\\Praca Dyplomowa\\Magisterska\\histopathology_xai_cav\\models_v4\\custom_cnn_v4_best.pth",
-  "test_loss": 3.9736427481784633e-10,
-  "test_acc": 100.0,
+  "dataset_context": {
+    "manifest_version": "V4.3_counterfactual_2x2_exact_mask",
+    "dataset_seed": 42,
+    "apply_base_tiles_to_concepts": false,
+    "shortcut_force_all": false,
+    "spatial": {
+      "name": "poisson",
+      "params": {
+        "lam": 40.0
+      }
+    },
+    "base_tiles": [],
+    "shortcut_artifact": {
+      "enabled": false,
+      "target_class_index": 1,
+      "apply_to_splits": [
+        "train",
+        "val"
+      ],
+      "probability": 0.95,
+      "tile": {
+        "name": "corner_marker",
+        "params": {
+          "size": 14,
+          "color_rgb": [
+            35,
+            35,
+            35
+          ]
+        }
+      }
+    },
+    "test_stats": {
+      "test/class_0_healthy": {
+        "count": 150,
+        "coverage_exact_mean": 0.1123,
+        "coverage_exact_std": 0.0174,
+        "coverage_aa_footprint_mean": 0.1578,
+        "shortcut_rate": 0.0
+      },
+      "test/class_1_tumor": {
+        "count": 150,
+        "coverage_exact_mean": 0.3478,
+        "coverage_exact_std": 0.041,
+        "coverage_aa_footprint_mean": 0.4016,
+        "shortcut_rate": 0.0
+      }
+    }
+  },
+  "num_test_samples": 300,
+  "class_names": [
+    "class_0_healthy",
+    "class_1_tumor"
+  ],
+  "test_loss": 0.0,
+  "test_acc_pct": 100.0,
+  "positive_class": "class_1_tumor",
+  "precision": 1.0,
+  "recall": 1.0,
+  "f1_score": 1.0,
+  "per_class_metrics": {
+    "class_0_healthy": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "support": 150
+    },
+    "class_1_tumor": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "support": 150
+    }
+  },
   "confusion_matrix": [
     [
       150,
@@ -25,32 +110,5 @@
       0,
       150
     ]
-  ],
-  "classification_report": {
-    "class_0_healthy": {
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1-score": 1.0,
-      "support": 150.0
-    },
-    "class_1_tumor": {
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1-score": 1.0,
-      "support": 150.0
-    },
-    "accuracy": 1.0,
-    "macro avg": {
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1-score": 1.0,
-      "support": 300.0
-    },
-    "weighted avg": {
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1-score": 1.0,
-      "support": 300.0
-    }
-  }
+  ]
 }

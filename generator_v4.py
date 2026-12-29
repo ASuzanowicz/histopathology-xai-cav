@@ -1,13 +1,19 @@
 """
 generator_v4.py
-Dwuwarstwowy generator syntetycznych obrazów histopatologicznych (Architektura V4).
+Dwuwarstwowy generator syntetycznych obrazów histopatologicznych (Architektura V4.3).
 - Warstwa 1 (Model obrazu): SlideSceneModel + NucleusSpec + TileSpec (geometria i RGB, bez OpenCV).
 - Warstwa 2 (Renderer): OpenCVSlideRenderer nakładający kafelki dynamicznie z TILE_REGISTRY.
-- Rozkład przestrzenny: jednorodny proces punktowy Poissona (parametr gęstości lambda).
-- Wspólny margines globalny dla wszystkich klas oraz odseparowane strumienie losowości PRNG.
+- Rozkład przestrzenny: sterowany otwartym rejestrem SPATIAL_REGISTRY (domyślnie proces Poissona CSR).
+- Wspólny margines globalny, izolowane strumienie PRNG (PCG64) i dokładna maska pokrycia LINE_8.
+- Izolacja katalogów (--out-dir), jawna domena pojęć (--apply-tiles-to-concepts),
+  nadpisywanie ziarna (--seed) oraz pełny plan kontrfaktyczny 2x2 (--no-shortcut / --force-shortcut).
 
-Uruchomienie z menu wyboru parametrów (PyCharm Run):   python generator_v4.py
-Uruchomienie automatyczne bez pytań (z config_v4.json): python generator_v4.py --auto
+Przykłady:
+  python generator_v4.py --auto
+  python generator_v4.py --config config_stage2_multiconcept.json --auto
+  python generator_v4.py --config config_stage3_shortcut.json --auto
+  python generator_v4.py --config config_stage3_shortcut.json --auto --no-shortcut --out-dir datasets_v4_stage3_clean
+  python generator_v4.py --config config_stage3_shortcut.json --auto --force-shortcut --out-dir datasets_v4_stage3_artifact
 """
 
 from __future__ import annotations
@@ -79,7 +85,7 @@ class SlideSceneModel:
 
 
 # =============================================================================
-# 2. ROZKŁAD PRZESTRZENNY KOMÓREK (JEDNORODNY PROCES PUNKTÓW POISSONA)
+# 2. ROZKŁAD PRZESTRZENNY KOMÓREK (OTWARTY REJESTR SPATIAL_REGISTRY)
 # =============================================================================
 
 class SpatialStrategy(ABC):
@@ -248,6 +254,7 @@ class SceneModelBuilder:
         for cx, cy in centers:
             r_base = max(1.5, float(rng_scene.normal(self.mean_radius, self.std_radius)))
             stretch = float(rng_scene.uniform(1.0, 1.0 + self.irregularity))
+            # Zachowanie pola elipsy: pi * (r * s) * (r / s) == pi * r^2 (dla r/s >= 1.5)
             axis_major = max(1.5, r_base * stretch)
             axis_minor = max(1.5, r_base / stretch)
             angle = float(rng_scene.uniform(0.0, 180.0))
@@ -281,13 +288,19 @@ class SceneModelBuilder:
 
 
 class OpenCVSlideRenderer:
+    """
+    Warstwa 2: Renderuje obraz RGB z wygładzaniem krawędzi (LINE_AA) oraz równolegle
+    wyznacza dokładną binarną maskę pokrycia (LINE_8) bez półprzezroczystej obwódki antyaliasingu.
+    """
+
     def render_rgb(
         self, scene: SlideSceneModel, rng_tiles: np.random.Generator
-    ) -> Tuple[np.ndarray, float]:
+    ) -> Tuple[np.ndarray, float, float]:
         clean_bg = np.full(
             (scene.height, scene.width, 3), scene.background_rgb, dtype=np.uint8
         )
         canvas = clean_bg.copy()
+        exact_mask = np.zeros((scene.height, scene.width), dtype=np.uint8)
 
         for nuc in scene.nuclei:
             center = (int(round(nuc.x)), int(round(nuc.y)))
@@ -303,14 +316,26 @@ class OpenCVSlideRenderer:
                 thickness=-1,
                 lineType=cv2.LINE_AA,
             )
+            cv2.ellipse(
+                img=exact_mask,
+                center=center,
+                axes=axes,
+                angle=nuc.angle_deg,
+                startAngle=0,
+                endAngle=360,
+                color=1,
+                thickness=-1,
+                lineType=cv2.LINE_8,
+            )
 
-        clean_coverage = float(np.any(canvas != clean_bg, axis=-1).mean())
+        exact_coverage = float(exact_mask.mean())
+        aa_footprint_coverage = float(np.any(canvas != clean_bg, axis=-1).mean())
 
         for tile_spec in scene.tiles:
             tile_obj = create_tile(tile_spec)
             canvas = tile_obj.apply_rgb(canvas, rng_tiles)
 
-        return canvas, clean_coverage
+        return canvas, exact_coverage, aa_footprint_coverage
 
 
 # =============================================================================
@@ -363,25 +388,28 @@ def prompt_constructor_params(
     return result
 
 
-def prompt_generator_parameters(cfg: Dict[str, Any]) -> Tuple[Dict[str, Any], bool]:
+def prompt_generator_parameters(cfg: Dict[str, Any]) -> Tuple[Dict[str, Any], bool, bool]:
     before = json.dumps(cfg, sort_keys=True)
     g = cfg["generator"]
+    apply_tiles_to_concepts = False
 
     print("\n==============================================================================")
-    print(" KONFIGURACJA GENERATORA V4 (ENTER = zachowaj wartość z config_v4.json)")
+    print(" KONFIGURACJA GENERATORA V4.3 (ENTER = zachowaj wartość z pliku konfiguracji)")
     print("==============================================================================")
 
-    print("\n[1/4] Tło i barwienie preparatu (RGB):")
+    print("\n[1/5] Tło i barwienie preparatu (RGB):")
     g["background_rgb"] = parse_rgb_input("Kolor tła (eozyna RGB)", g["background_rgb"])
     g["hematoxylin_rgb"] = parse_rgb_input("Kolor jąder (hematoksylina RGB)", g["hematoxylin_rgb"])
 
-    print("\n[2/4] Rozkład przestrzenny Poissona i gęstość komórek:")
-    chosen_sp = "poisson"
-    prev_sp_params = g["spatial"].get("params", {}) if g["spatial"].get("name") == "poisson" else {}
-    sp_params = prompt_constructor_params(SPATIAL_REGISTRY[chosen_sp], prev_sp_params)
-    g["spatial"] = {"name": chosen_sp, "params": sp_params}
+    print("\n[2/5] Rozkład przestrzenny i gęstość komórek:")
+    cur_sp_name = g["spatial"].get("name", "poisson")
+    if cur_sp_name not in SPATIAL_REGISTRY:
+        cur_sp_name = "poisson"
+    prev_sp_params = g["spatial"].get("params", {})
+    sp_params = prompt_constructor_params(SPATIAL_REGISTRY[cur_sp_name], prev_sp_params)
+    g["spatial"] = {"name": cur_sp_name, "params": sp_params}
 
-    print("\n[3/4] Wielkość i kształt jąder komórkowych:")
+    print("\n[3/5] Wielkość i kształt jąder komórkowych:")
     for cls_spec in g["classes"]:
         c_name = cls_spec["name"]
         cls_spec["mean_radius"] = ask_float(f"{c_name} — średni promień jądra [px]", cls_spec["mean_radius"])
@@ -397,15 +425,9 @@ def prompt_generator_parameters(cfg: Dict[str, Any]) -> Tuple[Dict[str, Any], bo
             )
         )
 
-    for pair in g["concept_pairs"]:
-        neg = pair["negative"]
-        pos = pair["positive"]
-        neg["mean_radius"] = ask_float(f"Pojęcie CAV (-) {neg['name']} — średni promień [px]", neg["mean_radius"])
-        pos["mean_radius"] = ask_float(f"Pojęcie CAV (+) {pos['name']} — średni promień [px]", pos["mean_radius"])
-
     avail_tiles = ", ".join(sorted(TILE_REGISTRY.keys()))
     cur_tiles_desc = ", ".join(t["name"] for t in g.get("base_tiles", [])) or "brak (czyste tło)"
-    print(f"\n[4/4] Kafelki efektów (dostępne: {avail_tiles}):")
+    print(f"\n[4/5] Kafelki efektów (dostępne: {avail_tiles}):")
     raw_tiles = input(
         f"  Podaj kafelki po spacji (lub 'brak' dla czystego tła) [domyślnie: {cur_tiles_desc}]: "
     ).strip()
@@ -424,10 +446,16 @@ def prompt_generator_parameters(cfg: Dict[str, Any]) -> Tuple[Dict[str, Any], bo
                 new_tiles.append({"name": t_name, "params": t_params})
             g["base_tiles"] = new_tiles
 
+    if g.get("base_tiles"):
+        ans_c = input(
+            "  Nakładać wybrane kafelki również na zbiory pojęć CAV (dopasowanie domeny)? (t/n) [domyślnie: t]: "
+        ).strip().lower()
+        apply_tiles_to_concepts = (not ans_c) or ans_c.startswith("t")
+
     sc = g.get("shortcut_artifact", {})
     sc_default = "t" if sc.get("enabled", False) else "n"
     raw_sc = input(
-        f"  Wstrzyknąć artefakt skrótu decyzyjnego do klasy 1 w train/val? (t/n) [domyślnie: {sc_default}]: "
+        f"  Wstrzyknąć artefakt skrótu decyzyjnego do klasy docelowej? (t/n) [domyślnie: {sc_default}]: "
     ).strip().lower()
     if raw_sc:
         sc["enabled"] = raw_sc.startswith("t")
@@ -445,14 +473,22 @@ def prompt_generator_parameters(cfg: Dict[str, Any]) -> Tuple[Dict[str, Any], bo
                 }
             sc["probability"] = float(
                 np.clip(
-                    ask_float("    Prawdopodobieństwo artefaktu w klasie 1 (train/val)", sc.get("probability", 0.95)),
+                    ask_float("    Prawdopodobieństwo artefaktu w klasie docelowej", sc.get("probability", 0.95)),
                     0.0,
                     1.0,
                 )
             )
             g["shortcut_artifact"] = sc
 
-    return cfg, (json.dumps(cfg, sort_keys=True) != before)
+    changed = json.dumps(cfg, sort_keys=True) != before
+    cur_out = cfg["paths"]["datasets_dir"]
+    suggested_out = cur_out if not changed else f"{cur_out}_custom"
+    print("\n[5/5] Katalog docelowy (izolacja danych bazowych przed nadpisaniem):")
+    raw_out = input(f"  Nazwa katalogu wyjściowego [domyślnie: {suggested_out}]: ").strip()
+    cfg["paths"]["datasets_dir"] = raw_out if raw_out else suggested_out
+
+    changed = json.dumps(cfg, sort_keys=True) != before
+    return cfg, changed, apply_tiles_to_concepts
 
 
 # =============================================================================
@@ -479,6 +515,10 @@ def parse_kv_spec(raw: str) -> Dict[str, Any]:
             except ValueError:
                 params[k.strip()] = v
     return {"name": name.strip(), "params": params}
+
+
+def resolve_datasets_dir(raw_dir: str) -> str:
+    return raw_dir if os.path.isabs(raw_dir) else os.path.join(BASE_DIR, raw_dir)
 
 
 def save_png_from_rgb(img_rgb: np.ndarray, path: str) -> None:
@@ -511,11 +551,10 @@ def validate_shared_margin(gen_cfg: Dict[str, Any]) -> float:
     return configured_margin
 
 
-def run_generation(cfg: Dict[str, Any]) -> None:
+def run_generation(cfg: Dict[str, Any], apply_tiles_to_concepts: bool = False) -> None:
     seed = int(cfg["seed"])
-    datasets_dir = os.path.join(BASE_DIR, cfg["paths"]["datasets_dir"])
+    datasets_dir = resolve_datasets_dir(cfg["paths"]["datasets_dir"])
     g = cfg["generator"]
-    g["spatial"]["name"] = "poisson"
 
     image_size = int(g["image_size"])
     shared_margin = validate_shared_margin(g)
@@ -523,8 +562,12 @@ def run_generation(cfg: Dict[str, Any]) -> None:
     hem_rgb = tuple(g["hematoxylin_rgb"])
     base_tile_specs = [TileSpec(t["name"], t.get("params", {})) for t in g.get("base_tiles", [])]
 
+    if apply_tiles_to_concepts and not base_tile_specs:
+        print("[INFO] Podano --apply-tiles-to-concepts, ale lista base_tiles jest pusta — pojęcia pozostaną czyste.")
+
     shortcut_cfg = g.get("shortcut_artifact", {})
     shortcut_enabled = bool(shortcut_cfg.get("enabled", False))
+    force_all = bool(shortcut_cfg.get("force_all", False))
     shortcut_tile = (
         TileSpec(shortcut_cfg["tile"]["name"], shortcut_cfg["tile"].get("params", {}))
         if shortcut_enabled and "tile" in shortcut_cfg
@@ -536,10 +579,14 @@ def run_generation(cfg: Dict[str, Any]) -> None:
     stats: Dict[str, dict] = {}
     sample_scenes: List[dict] = []
 
-    lam_val = g["spatial"].get("params", {}).get("lam", 40.0)
+    sp_name = g["spatial"].get("name", "poisson")
+    sp_params = g["spatial"].get("params", {})
+    rel_out = os.path.relpath(datasets_dir, BASE_DIR)
+    sc_label = "WYMUSZONY 100% (wszystkie klasy)" if (shortcut_enabled and force_all) else ("TAK" if shortcut_enabled else "NIE")
     print(
-        f"\n=== START GENEROWANIA V4 | Obraz: {image_size}x{image_size} | "
-        f"Wspólny margines: {shared_margin:.1f} px | Proces Poissona (lambda={lam_val}) ==="
+        f"\n=== START GENEROWANIA V4.3 | Seed: {seed} | Katalog: {rel_out} | Obraz: {image_size}x{image_size} | "
+        f"Margines: {shared_margin:.1f} px | Rozkład: {sp_name}({sp_params}) | "
+        f"Artefakt skrótu: {sc_label} | Kafelki w pojęciach: {'TAK' if apply_tiles_to_concepts else 'NIE'} ==="
     )
 
     for split_name, count in g["splits_per_class"].items():
@@ -547,19 +594,21 @@ def run_generation(cfg: Dict[str, Any]) -> None:
         for cls_idx, cls_cfg in enumerate(g["classes"]):
             cls_name = cls_cfg["name"]
             cls_tiles = [TileSpec(t["name"], t.get("params", {})) for t in cls_cfg.get("tiles", [])]
+            cls_spatial = cls_cfg.get("spatial_override") or g["spatial"]
             builder = SceneModelBuilder(
                 image_size=image_size,
                 global_margin_px=shared_margin,
                 background_rgb=bg_rgb,
                 hematoxylin_rgb=hem_rgb,
-                spatial_spec=g["spatial"],
+                spatial_spec=cls_spatial,
                 mean_radius=cls_cfg["mean_radius"],
                 std_radius=cls_cfg["std_radius"],
                 irregularity=cls_cfg.get("irregularity", 0.0),
                 color_jitter=cls_cfg.get("color_jitter", 0),
             )
 
-            coverages: List[float] = []
+            covs_exact: List[float] = []
+            covs_aa: List[float] = []
             shortcut_applied = 0
 
             for i in tqdm(range(int(count)), desc=f"Klasyfikacja | {split_name:5s} | {cls_name}"):
@@ -568,32 +617,35 @@ def run_generation(cfg: Dict[str, Any]) -> None:
                 rng_tiles = np.random.default_rng([seed, STREAM_TILES, 0, s_id, cls_idx, i])
 
                 img_tiles = list(base_tile_specs) + list(cls_tiles)
-                if (
-                    shortcut_enabled
-                    and shortcut_tile is not None
-                    and cls_idx == int(shortcut_cfg.get("target_class_index", 1))
-                    and split_name in shortcut_cfg.get("apply_to_splits", ["train", "val"])
-                    and rng_gate.random() < float(shortcut_cfg.get("probability", 0.0))
+                if shortcut_enabled and shortcut_tile is not None and (
+                    force_all
+                    or (
+                        cls_idx == int(shortcut_cfg.get("target_class_index", 1))
+                        and split_name in shortcut_cfg.get("apply_to_splits", ["train", "val"])
+                        and rng_gate.random() < float(shortcut_cfg.get("probability", 0.0))
+                    )
                 ):
                     img_tiles.append(shortcut_tile)
                     shortcut_applied += 1
 
                 scene = builder.build_scene(rng_scene, img_tiles)
-                img_rgb, cov = renderer.render_rgb(scene, rng_tiles)
+                img_rgb, cov_exact, cov_aa = renderer.render_rgb(scene, rng_tiles)
 
                 out_path = os.path.join(
                     datasets_dir, "classification", split_name, cls_name, f"img_{i:04d}.png"
                 )
                 save_png_from_rgb(img_rgb, out_path)
-                coverages.append(cov)
+                covs_exact.append(cov_exact)
+                covs_aa.append(cov_aa)
 
                 if split_name == "train" and i == 0:
                     sample_scenes.append({"subset": f"{split_name}/{cls_name}", "scene_model": asdict(scene)})
 
             stats[f"{split_name}/{cls_name}"] = {
                 "count": int(count),
-                "coverage_mean": round(float(np.mean(coverages)), 4),
-                "coverage_std": round(float(np.std(coverages)), 4),
+                "coverage_exact_mean": round(float(np.mean(covs_exact)), 4),
+                "coverage_exact_std": round(float(np.std(covs_exact)), 4),
+                "coverage_aa_footprint_mean": round(float(np.mean(covs_aa)), 4),
                 "shortcut_rate": round(shortcut_applied / max(1, int(count)), 3),
             }
 
@@ -603,7 +655,9 @@ def run_generation(cfg: Dict[str, Any]) -> None:
             c_cfg = pair[side_key]
             c_name = c_cfg["name"]
             c_spatial = c_cfg.get("spatial_override") or g["spatial"]
-            c_tiles = [TileSpec(t["name"], t.get("params", {})) for t in c_cfg.get("tiles", [])]
+            c_tiles = (list(base_tile_specs) if apply_tiles_to_concepts else []) + [
+                TileSpec(t["name"], t.get("params", {})) for t in c_cfg.get("tiles", [])
+            ]
 
             c_builder = SceneModelBuilder(
                 image_size=image_size,
@@ -617,22 +671,25 @@ def run_generation(cfg: Dict[str, Any]) -> None:
                 color_jitter=c_cfg.get("color_jitter", 0),
             )
 
-            covs: List[float] = []
+            covs_exact: List[float] = []
+            covs_aa: List[float] = []
             group_id = p_idx * 2 + side_idx
             for i in tqdm(range(n_concept), desc=f"Pojęcia CAV  | {c_name}"):
                 rng_scene = np.random.default_rng([seed, STREAM_SCENE, 1, 0, group_id, i])
                 rng_tiles = np.random.default_rng([seed, STREAM_TILES, 1, 0, group_id, i])
 
                 scene = c_builder.build_scene(rng_scene, c_tiles)
-                img_rgb, cov = renderer.render_rgb(scene, rng_tiles)
+                img_rgb, cov_exact, cov_aa = renderer.render_rgb(scene, rng_tiles)
                 out_path = os.path.join(datasets_dir, "concepts", c_name, f"concept_{i:04d}.png")
                 save_png_from_rgb(img_rgb, out_path)
-                covs.append(cov)
+                covs_exact.append(cov_exact)
+                covs_aa.append(cov_aa)
 
             stats[f"concepts/{c_name}"] = {
                 "count": n_concept,
-                "coverage_mean": round(float(np.mean(covs)), 4),
-                "coverage_std": round(float(np.std(covs)), 4),
+                "coverage_exact_mean": round(float(np.mean(covs_exact)), 4),
+                "coverage_exact_std": round(float(np.std(covs_exact)), 4),
+                "coverage_aa_footprint_mean": round(float(np.mean(covs_aa)), 4),
             }
 
     c0_name = g["classes"][0]["name"]
@@ -657,14 +714,23 @@ def run_generation(cfg: Dict[str, Any]) -> None:
     plt.savefig(preview_path, dpi=150)
     plt.close(fig)
 
-    cov_c0 = stats[f"train/{c0_name}"]["coverage_mean"]
-    cov_c1 = stats[f"train/{c1_name}"]["coverage_mean"]
-    cov_ratio = cov_c1 / max(cov_c0, 1e-9)
+    cov_c0_exact = stats[f"train/{c0_name}"]["coverage_exact_mean"]
+    cov_c1_exact = stats[f"train/{c1_name}"]["coverage_exact_mean"]
+    cov_ratio_exact = cov_c1_exact / max(cov_c0_exact, 1e-9)
+
+    cov_c0_aa = stats[f"train/{c0_name}"]["coverage_aa_footprint_mean"]
+    cov_c1_aa = stats[f"train/{c1_name}"]["coverage_aa_footprint_mean"]
+    cov_ratio_aa = cov_c1_aa / max(cov_c0_aa, 1e-9)
 
     manifest = {
-        "version": "V4_poisson_only_rgb_shared_margin",
+        "version": "V4.3_counterfactual_2x2_exact_mask",
+        "seed": seed,
+        "coverage_metric": "exact_binary_mask_LINE_8",
         "effective_global_margin_px": shared_margin,
-        "train_coverage_ratio_class1_to_class0": round(cov_ratio, 3),
+        "apply_base_tiles_to_concepts": bool(apply_tiles_to_concepts),
+        "shortcut_force_all": bool(shortcut_enabled and force_all),
+        "train_coverage_exact_ratio_class1_to_class0": round(cov_ratio_exact, 3),
+        "train_coverage_aa_footprint_ratio_class1_to_class0": round(cov_ratio_aa, 3),
         "config_snapshot": cfg,
         "summary_stats": stats,
         "sample_scene_models": sample_scenes,
@@ -673,24 +739,51 @@ def run_generation(cfg: Dict[str, Any]) -> None:
     with open(manifest_path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2, ensure_ascii=False)
 
-    print("\n=== RAPORT POKRYCIA OBRAZÓW JĄDRAMI KOMÓRKOWYMI ===")
+    print("\n=== RAPORT POKRYCIA OBRAZÓW JĄDRAMI KOMÓRKOWYMI (MASKA BINARNA LINE_8) ===")
     for key, info in stats.items():
+        extra = f" | skrót: {info['shortcut_rate']*100:5.1f}%" if "shortcut_rate" in info and info["shortcut_rate"] > 0 else ""
         print(
-            f"  {key:34s} | n={info['count']:3d} | "
-            f"pokrycie: {info['coverage_mean']*100:5.2f}% ± {info['coverage_std']*100:4.2f}%"
+            f"  {key:36s} | n={info['count']:3d} | "
+            f"pokrycie: {info['coverage_exact_mean']*100:5.2f}% ± {info['coverage_exact_std']*100:4.2f}% "
+            f"(AA: {info['coverage_aa_footprint_mean']*100:5.2f}%){extra}"
         )
-    print(f"  Stosunek pokrycia ({c1_name} / {c0_name}) w TRAIN: {cov_ratio:.2f}x")
-    print(f"\n[ZAPISANO] Manifest: {manifest_path}")
-    print(f"[ZAPISANO] Podgląd:  {preview_path}")
+    print(
+        f"  Stosunek pokrycia ({c1_name} / {c0_name}) w TRAIN: "
+        f"{cov_ratio_exact:.2f}x (dokładny LINE_8) | {cov_ratio_aa:.2f}x (ze śladem AA)"
+    )
+    print(f"\n[ZAPISANO] Manifest: {os.path.relpath(manifest_path, BASE_DIR)}")
+    print(f"[ZAPISANO] Podgląd:  {os.path.relpath(preview_path, BASE_DIR)}")
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description="Generator obrazów histopatologicznych V4 (proces Poissona).")
+    p = argparse.ArgumentParser(description="Generator obrazów histopatologicznych V4.3.")
     p.add_argument("--config", type=str, default=DEFAULT_CONFIG_PATH, help="Ścieżka do pliku JSON.")
-    p.add_argument("--auto", action="store_true", help="Generuj z config_v4.json bez pytań w konsoli.")
+    p.add_argument("--auto", action="store_true", help="Generuj z konfiguracji bez pytań w konsoli.")
     p.add_argument("--ask", action="store_true", help="Wymuś otwarcie menu wyboru parametrów.")
+    p.add_argument("--seed", type=int, default=None, help="Nadpisz ziarno losowości (np. do powtórzeń 3–5 seedów).")
     p.add_argument("--lambda-density", type=float, default=None, help="Nadpisz średnią liczbę komórek lambda.")
-    p.add_argument("--tile", action="append", default=[], help="Dodaj kafelek, np. 'gaussian_noise:std=8.0'.")
+    p.add_argument("--tile", action="append", default=[], help="Dodaj kafelek, np. 'gaussian_noise:std=12.0'.")
+    p.add_argument(
+        "--out-dir",
+        type=str,
+        default=None,
+        help="Osobny katalog docelowy dla scenariusza (np. datasets_v4_noise12), aby nie nadpisywać bazy.",
+    )
+    p.add_argument(
+        "--apply-tiles-to-concepts",
+        action="store_true",
+        help="Nakładaj kafelki bazowe (--tile / base_tiles) również na zbiory pojęć CAV (dopasowanie domeny).",
+    )
+    p.add_argument(
+        "--no-shortcut",
+        action="store_true",
+        help="Wyłącz shortcut_artifact — wariant kontrfaktyczny 'bez artefaktu' (test konieczności).",
+    )
+    p.add_argument(
+        "--force-shortcut",
+        action="store_true",
+        help="Wstaw artefakt do WSZYSTKICH obrazów (obie klasy i zbiory) — wariant kontrfaktyczny 'z artefaktem' (test wystarczalności).",
+    )
     return p
 
 
@@ -702,24 +795,63 @@ def main() -> None:
     with open(args.config, "r", encoding="utf-8") as f:
         cfg = json.load(f)
 
+    default_ds_dir = cfg["paths"]["datasets_dir"]
+    if args.seed is not None:
+        cfg["seed"] = int(args.seed)
     if args.lambda_density is not None:
         cfg["generator"]["spatial"] = {"name": "poisson", "params": {"lam": float(args.lambda_density)}}
     for raw_tile in args.tile:
         cfg["generator"]["base_tiles"].append(parse_kv_spec(raw_tile))
 
-    should_ask = args.ask or (not args.auto and args.lambda_density is None and not args.tile)
+    if args.no_shortcut and args.force_shortcut:
+        raise ValueError("Flagi --no-shortcut i --force-shortcut wykluczają się.")
+    if args.no_shortcut:
+        sc = cfg["generator"].setdefault("shortcut_artifact", {})
+        sc["enabled"] = False
+        sc["force_all"] = False
+    if args.force_shortcut:
+        sc = cfg["generator"].setdefault("shortcut_artifact", {})
+        if "tile" not in sc:
+            raise ValueError("--force-shortcut wymaga zdefiniowanego shortcut_artifact.tile w konfiguracji.")
+        sc["enabled"] = True
+        sc["force_all"] = True
+
+    has_cli_mod = (
+        args.seed is not None
+        or args.lambda_density is not None
+        or bool(args.tile)
+        or bool(args.no_shortcut)
+        or bool(args.force_shortcut)
+    )
+
+    if args.out_dir:
+        cfg["paths"]["datasets_dir"] = args.out_dir
+    elif has_cli_mod and cfg["paths"]["datasets_dir"] == default_ds_dir:
+        print(
+            f"[OSTRZEŻENIE] Zapisujesz zmodyfikowany zbiór do katalogu '{default_ds_dir}'. "
+            "Dla scenariuszy zaburzonych, wieloziarnowych lub kontrfaktycznych zaleca się flagę --out-dir."
+        )
+
+    should_ask = args.ask or (
+        not args.auto
+        and not has_cli_mod
+        and not args.out_dir
+        and not args.apply_tiles_to_concepts
+    )
     changed_in_menu = False
+    apply_tiles_to_concepts = bool(args.apply_tiles_to_concepts)
+
     if should_ask:
-        cfg, changed_in_menu = prompt_generator_parameters(cfg)
+        cfg, changed_in_menu, apply_tiles_to_concepts = prompt_generator_parameters(cfg)
 
-    run_generation(cfg)
+    run_generation(cfg, apply_tiles_to_concepts=apply_tiles_to_concepts)
 
-    if changed_in_menu or args.lambda_density is not None or args.tile:
-        datasets_dir = os.path.join(BASE_DIR, cfg["paths"]["datasets_dir"])
+    if changed_in_menu or has_cli_mod or args.out_dir or apply_tiles_to_concepts:
+        datasets_dir = resolve_datasets_dir(cfg["paths"]["datasets_dir"])
         used_cfg_path = os.path.join(datasets_dir, "config_v4_used.json")
         with open(used_cfg_path, "w", encoding="utf-8") as f:
             json.dump(cfg, f, indent=2, ensure_ascii=False)
-        print(f"[ZAPISANO] Kopia użytej konfiguracji: {used_cfg_path}")
+        print(f"[ZAPISANO] Kopia użytej konfiguracji: {os.path.relpath(used_cfg_path, BASE_DIR)}")
 
 
 if __name__ == "__main__":

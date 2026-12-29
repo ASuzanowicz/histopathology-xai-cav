@@ -9,7 +9,7 @@ Udostępnia:
 
 from __future__ import annotations
 
-from typing import Sequence, Tuple
+from typing import Sequence, Tuple, Union
 
 import torch
 import torch.nn as nn
@@ -18,15 +18,20 @@ import torch.nn as nn
 class CustomHistologyCNN(nn.Module):
     def __init__(
         self,
-        image_size: Tuple[int, int] = (128, 128),
+        image_size: Union[int, Tuple[int, int]] = (128, 128),
         conv_channels: Sequence[int] = (32, 64, 128, 64),
         mlp_dim: int = 32,
         num_classes: int = 2,
         dropout_p: float = 0.3,
     ) -> None:
         super().__init__()
-        self.image_size = tuple(image_size)
-        self.conv_channels = list(conv_channels)
+        if isinstance(image_size, int):
+            self.image_size: Tuple[int, int] = (image_size, image_size)
+        else:
+            vals = tuple(int(v) for v in image_size)
+            self.image_size = (vals[0], vals[1] if len(vals) > 1 else vals[0])
+
+        self.conv_channels = [int(c) for c in conv_channels]
         self.mlp_dim = int(mlp_dim)
         self.num_classes = int(num_classes)
         self.dropout_p = float(dropout_p)
@@ -46,7 +51,8 @@ class CustomHistologyCNN(nn.Module):
         self.flatten = nn.Flatten(start_dim=1)
 
         with torch.no_grad():
-            dummy = torch.zeros(1, 3, self.image_size[1], self.image_size[0])
+            # Konwencja PyTorch NCHW: (batch, channels, height, width)
+            dummy = torch.zeros(1, 3, self.image_size[0], self.image_size[1])
             self.flat_dim = int(self.flatten(self.conv_blocks(dummy)).shape[1])
 
         if self.mlp_dim > 0:

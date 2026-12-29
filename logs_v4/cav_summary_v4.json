@@ -1,7 +1,50 @@
 [
   {
     "pair_name": "positive_control_cell_size",
-    "role": "positive_control (pojęcie zgodne z cechą definiującą klasy)",
+    "role": "positive_control",
+    "tag": "baseline",
+    "seed": 42,
+    "checkpoint_seed": 42,
+    "checkpoint_path": "models_v4\\custom_cnn_v4_best.pth",
+    "datasets_dir": "datasets_v4",
+    "concepts_dir": "datasets_v4",
+    "concept_pairs_source": "datasets_v4\\manifest_v4.json",
+    "concept_pair_spec": {
+      "pair_name": "positive_control_cell_size",
+      "role": "positive_control",
+      "negative": {
+        "name": "concept_small_cells",
+        "mean_radius": 3.0,
+        "std_radius": 0.4,
+        "irregularity": 0.0,
+        "color_jitter": 0,
+        "spatial_override": null,
+        "tiles": []
+      },
+      "positive": {
+        "name": "concept_large_cells",
+        "mean_radius": 8.0,
+        "std_radius": 0.7,
+        "irregularity": 0.0,
+        "color_jitter": 0,
+        "spatial_override": null,
+        "tiles": []
+      }
+    },
+    "test_domain_context": {
+      "dataset_seed": 42,
+      "base_tiles": [],
+      "apply_base_tiles_to_concepts": false,
+      "shortcut_enabled": false,
+      "shortcut_force_all": false
+    },
+    "concepts_domain_context": {
+      "dataset_seed": 42,
+      "base_tiles": [],
+      "apply_base_tiles_to_concepts": false,
+      "shortcut_enabled": false,
+      "shortcut_force_all": false
+    },
     "activation": "sigmoid",
     "concept_split": {
       "train": 160,
@@ -11,27 +54,29 @@
     "probe_val_acc_pct": 100.0,
     "target_test_filtering": {
       "total": 150,
-      "correctly_classified_used": 150,
-      "rejected_misclassified": 0
+      "correctly_classified": 150,
+      "used_for_gradients": 150,
+      "rejected_misclassified": 0,
+      "include_misclassified": false
     },
     "mean_p_cav_on_test_target": 1.0,
     "active_rate_on_test_target_pct": 100.0,
     "mean_p_cav_on_test_other": 0.0,
-    "mean_cos_grad_delta_vc": 0.3037,
+    "mean_cos_grad_delta_vc": 0.261,
     "head_subspace_rank": 32,
-    "theoretical_cos_max_in_head_subspace": 0.5171,
-    "relative_cos_to_subspace_max": 0.5872,
+    "theoretical_cos_max_in_head_subspace": 0.4541,
+    "relative_cos_to_subspace_max": 0.5746,
     "tcav_q_from_logit_diff_pct": 100.0,
-    "mean_prob_directional_derivative": 7.753367713628815e-10,
-    "mean_prob_gradient_norm": 2.4846379836354343e-09,
+    "mean_prob_directional_derivative": 6.881373465334815e-08,
+    "mean_prob_gradient_norm": 2.5525895571624126e-07,
     "permutation_null_control": {
       "num_permutations": 100,
-      "perm_cos_mean": 0.0024,
-      "perm_cos_std": 0.0137,
-      "perm_cos_max_abs": 0.0367,
-      "perm_tcav_mean_pct": 59.05,
+      "perm_cos_mean": 0.0026,
+      "perm_cos_std": 0.0125,
+      "perm_cos_max_abs": 0.0305,
+      "perm_tcav_mean_pct": 61.29,
       "empirical_p_value_two_sided": 0.009901
     },
-    "plot_path": "D:\\Magisterka\\Praca Dyplomowa\\Magisterska\\histopathology_xai_cav\\logs_v4\\cav_positive_control_cell_size_v4.png"
+    "plot_path": "logs_v4\\cav_positive_control_cell_size_v4.png"
   }
 ]

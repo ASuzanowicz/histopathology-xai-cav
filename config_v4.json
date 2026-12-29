@@ -9,8 +9,16 @@
   "generator": {
     "image_size": 128,
     "global_margin_px": 14.0,
-    "background_rgb": [245, 130, 195],
-    "hematoxylin_rgb": [75, 25, 105],
+    "background_rgb": [
+      245,
+      130,
+      195
+    ],
+    "hematoxylin_rgb": [
+      75,
+      25,
+      105
+    ],
     "splits_per_class": {
       "train": 700,
       "val": 150,
@@ -27,13 +35,20 @@
     "shortcut_artifact": {
       "enabled": false,
       "target_class_index": 1,
-      "apply_to_splits": ["train", "val"],
+      "apply_to_splits": [
+        "train",
+        "val"
+      ],
       "probability": 0.95,
       "tile": {
         "name": "corner_marker",
         "params": {
           "size": 14,
-          "color_rgb": [35, 35, 35]
+          "color_rgb": [
+            35,
+            35,
+            35
+          ]
         }
       }
     },
@@ -58,6 +73,7 @@
     "concept_pairs": [
       {
         "pair_name": "positive_control_cell_size",
+        "role": "positive_control",
         "negative": {
           "name": "concept_small_cells",
           "mean_radius": 3.0,
@@ -80,7 +96,12 @@
     ]
   },
   "model": {
-    "conv_channels": [32, 64, 128, 64],
+    "conv_channels": [
+      32,
+      64,
+      128,
+      64
+    ],
     "mlp_dim": 32,
     "dropout_p": 0.3
   },

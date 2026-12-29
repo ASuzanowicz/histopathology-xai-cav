@@ -1,0 +1,220 @@
+{
+  "experiment_name": "V4_stage2_multiconcept_specificity_audit",
+  "seed": 42,
+  "paths": {
+    "datasets_dir": "datasets_v4_stage2_multiconcept",
+    "models_dir": "models_v4",
+    "logs_dir": "logs_v4",
+    "best_model_name": "custom_cnn_v4_best.pth"
+  },
+  "generator": {
+    "image_size": 128,
+    "global_margin_px": 14.0,
+    "background_rgb": [245, 130, 195],
+    "hematoxylin_rgb": [75, 25, 105],
+    "splits_per_class": {
+      "train": 700,
+      "val": 150,
+      "test": 150
+    },
+    "concept_count_per_set": 100,
+    "spatial": {
+      "name": "poisson",
+      "params": {
+        "lam": 40.0
+      }
+    },
+    "base_tiles": [],
+    "shortcut_artifact": {
+      "enabled": false
+    },
+    "classes": [
+      {
+        "name": "class_0_healthy",
+        "mean_radius": 3.5,
+        "std_radius": 0.5,
+        "irregularity": 0.0,
+        "color_jitter": 0,
+        "tiles": []
+      },
+      {
+        "name": "class_1_tumor",
+        "mean_radius": 7.5,
+        "std_radius": 0.8,
+        "irregularity": 0.0,
+        "color_jitter": 0,
+        "tiles": []
+      }
+    ],
+    "concept_pairs": [
+      {
+        "pair_name": "concept_cell_size",
+        "role": "positive_control",
+        "negative": {
+          "name": "small_cells",
+          "mean_radius": 3.0,
+          "std_radius": 0.4,
+          "irregularity": 0.0,
+          "color_jitter": 0,
+          "spatial_override": null,
+          "tiles": []
+        },
+        "positive": {
+          "name": "large_cells",
+          "mean_radius": 8.0,
+          "std_radius": 0.7,
+          "irregularity": 0.0,
+          "color_jitter": 0,
+          "spatial_override": null,
+          "tiles": []
+        }
+      },
+      {
+        "pair_name": "concept_cell_irregularity",
+        "role": "morphology_distractor",
+        "negative": {
+          "name": "round_cells",
+          "mean_radius": 5.5,
+          "std_radius": 0.5,
+          "irregularity": 0.0,
+          "color_jitter": 0,
+          "spatial_override": null,
+          "tiles": []
+        },
+        "positive": {
+          "name": "elongated_cells",
+          "mean_radius": 5.5,
+          "std_radius": 0.5,
+          "irregularity": 0.55,
+          "color_jitter": 0,
+          "spatial_override": null,
+          "tiles": []
+        }
+      },
+      {
+        "pair_name": "concept_cell_density",
+        "role": "correlated_area_confounder",
+        "negative": {
+          "name": "low_density_lam20",
+          "mean_radius": 5.5,
+          "std_radius": 0.5,
+          "irregularity": 0.0,
+          "color_jitter": 0,
+          "spatial_override": {
+            "name": "poisson",
+            "params": { "lam": 20.0 }
+          },
+          "tiles": []
+        },
+        "positive": {
+          "name": "high_density_lam75",
+          "mean_radius": 5.5,
+          "std_radius": 0.5,
+          "irregularity": 0.0,
+          "color_jitter": 0,
+          "spatial_override": {
+            "name": "poisson",
+            "params": { "lam": 75.0 }
+          },
+          "tiles": []
+        }
+      },
+      {
+        "pair_name": "concept_stain_background_shift",
+        "role": "nuisance_color_shift",
+        "negative": {
+          "name": "stain_reference",
+          "mean_radius": 5.5,
+          "std_radius": 0.5,
+          "irregularity": 0.0,
+          "color_jitter": 0,
+          "spatial_override": null,
+          "tiles": []
+        },
+        "positive": {
+          "name": "stain_shifted",
+          "mean_radius": 5.5,
+          "std_radius": 0.5,
+          "irregularity": 0.0,
+          "color_jitter": 0,
+          "spatial_override": null,
+          "tiles": [
+            { "name": "stain_shift", "params": { "dr": -22, "dg": 18, "db": -20 } }
+          ]
+        }
+      },
+      {
+        "pair_name": "concept_contrast_change",
+        "role": "nuisance_contrast",
+        "negative": {
+          "name": "contrast_low",
+          "mean_radius": 5.5,
+          "std_radius": 0.5,
+          "irregularity": 0.0,
+          "color_jitter": 0,
+          "spatial_override": null,
+          "tiles": [
+            { "name": "contrast", "params": { "factor": 0.7 } }
+          ]
+        },
+        "positive": {
+          "name": "contrast_high",
+          "mean_radius": 5.5,
+          "std_radius": 0.5,
+          "irregularity": 0.0,
+          "color_jitter": 0,
+          "spatial_override": null,
+          "tiles": [
+            { "name": "contrast", "params": { "factor": 1.35 } }
+          ]
+        }
+      },
+      {
+        "pair_name": "concept_gaussian_noise",
+        "role": "nuisance_noise",
+        "negative": {
+          "name": "noise_free",
+          "mean_radius": 5.5,
+          "std_radius": 0.5,
+          "irregularity": 0.0,
+          "color_jitter": 0,
+          "spatial_override": null,
+          "tiles": []
+        },
+        "positive": {
+          "name": "noise_std15",
+          "mean_radius": 5.5,
+          "std_radius": 0.5,
+          "irregularity": 0.0,
+          "color_jitter": 0,
+          "spatial_override": null,
+          "tiles": [
+            { "name": "gaussian_noise", "params": { "std": 15.0 } }
+          ]
+        }
+      }
+    ]
+  },
+  "model": {
+    "conv_channels": [32, 64, 128, 64],
+    "mlp_dim": 32,
+    "dropout_p": 0.3
+  },
+  "training": {
+    "batch_size": 32,
+    "learning_rate": 0.0005,
+    "weight_decay": 0.0001,
+    "max_epochs": 30,
+    "min_epochs": 8,
+    "patience": 5
+  },
+  "cav": {
+    "activation": "sigmoid",
+    "target_class_index": 1,
+    "train_ratio": 0.8,
+    "probe_epochs": 450,
+    "probe_lr": 0.005,
+    "probe_weight_decay": 0.01,
+    "num_permutations": 100
+  }
+}
