@@ -1,0 +1,20 @@
+# Srodowisko wirtualne i pamiec podreczna Pythona
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Konfiguracja IDE (PyCharm / VS Code)
+.idea/
+.vscode/
+
+# Wygenerowane zbiory obrazow PNG oraz binarne wagi sieci (odtwarzalne z config_v4.json, seed=42)
+datasets_*/
+models_*/
+*.pth
+*.pt
+
+# Starszy wykres roboczy (jesli pozostal w katalogu logow) i pliki systemowe
+logs_v4/cav_activation_v4.png
+.DS_Store
+Thumbs.db

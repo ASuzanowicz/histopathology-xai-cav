@@ -1,0 +1,56 @@
+{
+  "experiment_name": "V4_stage1_positive_control_clean_bg",
+  "model_config": {
+    "conv_channels": [
+      32,
+      64,
+      128,
+      64
+    ],
+    "mlp_dim": 32,
+    "dropout_p": 0.3
+  },
+  "flat_dim": 4096,
+  "best_epoch": 28,
+  "best_val_loss": 3.1789128721963303e-09,
+  "model_path": "D:\\Magisterka\\Praca Dyplomowa\\Magisterska\\histopathology_xai_cav\\models_v4\\custom_cnn_v4_best.pth",
+  "test_loss": 3.9736427481784633e-10,
+  "test_acc": 100.0,
+  "confusion_matrix": [
+    [
+      150,
+      0
+    ],
+    [
+      0,
+      150
+    ]
+  ],
+  "classification_report": {
+    "class_0_healthy": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 150.0
+    },
+    "class_1_tumor": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 150.0
+    },
+    "accuracy": 1.0,
+    "macro avg": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 300.0
+    },
+    "weighted avg": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 300.0
+    }
+  }
+}

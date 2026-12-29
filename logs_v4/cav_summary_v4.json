@@ -1,0 +1,37 @@
+[
+  {
+    "pair_name": "positive_control_cell_size",
+    "role": "positive_control (pojęcie zgodne z cechą definiującą klasy)",
+    "activation": "sigmoid",
+    "concept_split": {
+      "train": 160,
+      "val": 40
+    },
+    "probe_train_acc_pct": 100.0,
+    "probe_val_acc_pct": 100.0,
+    "target_test_filtering": {
+      "total": 150,
+      "correctly_classified_used": 150,
+      "rejected_misclassified": 0
+    },
+    "mean_p_cav_on_test_target": 1.0,
+    "active_rate_on_test_target_pct": 100.0,
+    "mean_p_cav_on_test_other": 0.0,
+    "mean_cos_grad_delta_vc": 0.3037,
+    "head_subspace_rank": 32,
+    "theoretical_cos_max_in_head_subspace": 0.5171,
+    "relative_cos_to_subspace_max": 0.5872,
+    "tcav_q_from_logit_diff_pct": 100.0,
+    "mean_prob_directional_derivative": 7.753367713628815e-10,
+    "mean_prob_gradient_norm": 2.4846379836354343e-09,
+    "permutation_null_control": {
+      "num_permutations": 100,
+      "perm_cos_mean": 0.0024,
+      "perm_cos_std": 0.0137,
+      "perm_cos_max_abs": 0.0367,
+      "perm_tcav_mean_pct": 59.05,
+      "empirical_p_value_two_sided": 0.009901
+    },
+    "plot_path": "D:\\Magisterka\\Praca Dyplomowa\\Magisterska\\histopathology_xai_cav\\logs_v4\\cav_positive_control_cell_size_v4.png"
+  }
+]
