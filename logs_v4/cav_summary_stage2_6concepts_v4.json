@@ -1,0 +1,522 @@
+[
+  {
+    "pair_name": "concept_cell_size",
+    "role": "positive_control",
+    "tag": "stage2_6concepts",
+    "seed": 42,
+    "checkpoint_seed": 42,
+    "checkpoint_path": "models_v4\\custom_cnn_v4_best.pth",
+    "datasets_dir": "datasets_v4_stage2_multiconcept",
+    "concepts_dir": "datasets_v4_stage2_multiconcept",
+    "concept_pairs_source": "datasets_v4_stage2_multiconcept\\manifest_v4.json",
+    "concept_pair_spec": {
+      "pair_name": "concept_cell_size",
+      "role": "positive_control",
+      "negative": {
+        "name": "small_cells",
+        "mean_radius": 3.0,
+        "std_radius": 0.4,
+        "irregularity": 0.0,
+        "color_jitter": 0,
+        "spatial_override": null,
+        "tiles": []
+      },
+      "positive": {
+        "name": "large_cells",
+        "mean_radius": 8.0,
+        "std_radius": 0.7,
+        "irregularity": 0.0,
+        "color_jitter": 0,
+        "spatial_override": null,
+        "tiles": []
+      }
+    },
+    "test_domain_context": {
+      "dataset_seed": 42,
+      "base_tiles": [],
+      "apply_base_tiles_to_concepts": false,
+      "shortcut_enabled": false,
+      "shortcut_force_all": false
+    },
+    "concepts_domain_context": {
+      "dataset_seed": 42,
+      "base_tiles": [],
+      "apply_base_tiles_to_concepts": false,
+      "shortcut_enabled": false,
+      "shortcut_force_all": false
+    },
+    "activation": "sigmoid",
+    "concept_split": {
+      "train": 160,
+      "val": 40
+    },
+    "probe_train_acc_pct": 100.0,
+    "probe_val_acc_pct": 100.0,
+    "target_test_filtering": {
+      "total": 150,
+      "correctly_classified": 150,
+      "used_for_gradients": 150,
+      "rejected_misclassified": 0,
+      "include_misclassified": false
+    },
+    "mean_p_cav_on_test_target": 1.0,
+    "active_rate_on_test_target_pct": 100.0,
+    "mean_p_cav_on_test_other": 0.0,
+    "mean_cos_grad_delta_vc": 0.261,
+    "head_subspace_rank": 32,
+    "theoretical_cos_max_in_head_subspace": 0.4541,
+    "relative_cos_to_subspace_max": 0.5746,
+    "tcav_q_from_logit_diff_pct": 100.0,
+    "mean_prob_directional_derivative": 6.881373465334815e-08,
+    "mean_prob_gradient_norm": 2.5525895571624126e-07,
+    "permutation_null_control": {
+      "num_permutations": 100,
+      "perm_cos_mean": 0.0026,
+      "perm_cos_std": 0.0125,
+      "perm_cos_max_abs": 0.0305,
+      "perm_tcav_mean_pct": 61.29,
+      "empirical_p_value_two_sided": 0.009901
+    },
+    "plot_path": "logs_v4\\cav_concept_cell_size_stage2_6concepts_v4.png"
+  },
+  {
+    "pair_name": "concept_cell_irregularity",
+    "role": "morphology_distractor",
+    "tag": "stage2_6concepts",
+    "seed": 42,
+    "checkpoint_seed": 42,
+    "checkpoint_path": "models_v4\\custom_cnn_v4_best.pth",
+    "datasets_dir": "datasets_v4_stage2_multiconcept",
+    "concepts_dir": "datasets_v4_stage2_multiconcept",
+    "concept_pairs_source": "datasets_v4_stage2_multiconcept\\manifest_v4.json",
+    "concept_pair_spec": {
+      "pair_name": "concept_cell_irregularity",
+      "role": "morphology_distractor",
+      "negative": {
+        "name": "round_cells",
+        "mean_radius": 5.5,
+        "std_radius": 0.5,
+        "irregularity": 0.0,
+        "color_jitter": 0,
+        "spatial_override": null,
+        "tiles": []
+      },
+      "positive": {
+        "name": "elongated_cells",
+        "mean_radius": 5.5,
+        "std_radius": 0.5,
+        "irregularity": 0.55,
+        "color_jitter": 0,
+        "spatial_override": null,
+        "tiles": []
+      }
+    },
+    "test_domain_context": {
+      "dataset_seed": 42,
+      "base_tiles": [],
+      "apply_base_tiles_to_concepts": false,
+      "shortcut_enabled": false,
+      "shortcut_force_all": false
+    },
+    "concepts_domain_context": {
+      "dataset_seed": 42,
+      "base_tiles": [],
+      "apply_base_tiles_to_concepts": false,
+      "shortcut_enabled": false,
+      "shortcut_force_all": false
+    },
+    "activation": "sigmoid",
+    "concept_split": {
+      "train": 160,
+      "val": 40
+    },
+    "probe_train_acc_pct": 100.0,
+    "probe_val_acc_pct": 62.5,
+    "target_test_filtering": {
+      "total": 150,
+      "correctly_classified": 150,
+      "used_for_gradients": 150,
+      "rejected_misclassified": 0,
+      "include_misclassified": false
+    },
+    "mean_p_cav_on_test_target": 0.0935,
+    "active_rate_on_test_target_pct": 6.67,
+    "mean_p_cav_on_test_other": 0.9745,
+    "mean_cos_grad_delta_vc": -0.0212,
+    "head_subspace_rank": 32,
+    "theoretical_cos_max_in_head_subspace": 0.0928,
+    "relative_cos_to_subspace_max": -0.2282,
+    "tcav_q_from_logit_diff_pct": 0.0,
+    "mean_prob_directional_derivative": -5.604369166016008e-09,
+    "mean_prob_gradient_norm": 2.5525895571624126e-07,
+    "permutation_null_control": {
+      "num_permutations": 100,
+      "perm_cos_mean": -0.0005,
+      "perm_cos_std": 0.0161,
+      "perm_cos_max_abs": 0.0417,
+      "perm_tcav_mean_pct": 45.25,
+      "empirical_p_value_two_sided": 0.237624
+    },
+    "plot_path": "logs_v4\\cav_concept_cell_irregularity_stage2_6concepts_v4.png"
+  },
+  {
+    "pair_name": "concept_cell_density",
+    "role": "correlated_area_confounder",
+    "tag": "stage2_6concepts",
+    "seed": 42,
+    "checkpoint_seed": 42,
+    "checkpoint_path": "models_v4\\custom_cnn_v4_best.pth",
+    "datasets_dir": "datasets_v4_stage2_multiconcept",
+    "concepts_dir": "datasets_v4_stage2_multiconcept",
+    "concept_pairs_source": "datasets_v4_stage2_multiconcept\\manifest_v4.json",
+    "concept_pair_spec": {
+      "pair_name": "concept_cell_density",
+      "role": "correlated_area_confounder",
+      "negative": {
+        "name": "low_density_lam20",
+        "mean_radius": 5.5,
+        "std_radius": 0.5,
+        "irregularity": 0.0,
+        "color_jitter": 0,
+        "spatial_override": {
+          "name": "poisson",
+          "params": {
+            "lam": 20.0
+          }
+        },
+        "tiles": []
+      },
+      "positive": {
+        "name": "high_density_lam75",
+        "mean_radius": 5.5,
+        "std_radius": 0.5,
+        "irregularity": 0.0,
+        "color_jitter": 0,
+        "spatial_override": {
+          "name": "poisson",
+          "params": {
+            "lam": 75.0
+          }
+        },
+        "tiles": []
+      }
+    },
+    "test_domain_context": {
+      "dataset_seed": 42,
+      "base_tiles": [],
+      "apply_base_tiles_to_concepts": false,
+      "shortcut_enabled": false,
+      "shortcut_force_all": false
+    },
+    "concepts_domain_context": {
+      "dataset_seed": 42,
+      "base_tiles": [],
+      "apply_base_tiles_to_concepts": false,
+      "shortcut_enabled": false,
+      "shortcut_force_all": false
+    },
+    "activation": "sigmoid",
+    "concept_split": {
+      "train": 160,
+      "val": 40
+    },
+    "probe_train_acc_pct": 100.0,
+    "probe_val_acc_pct": 100.0,
+    "target_test_filtering": {
+      "total": 150,
+      "correctly_classified": 150,
+      "used_for_gradients": 150,
+      "rejected_misclassified": 0,
+      "include_misclassified": false
+    },
+    "mean_p_cav_on_test_target": 1.0,
+    "active_rate_on_test_target_pct": 100.0,
+    "mean_p_cav_on_test_other": 0.0,
+    "mean_cos_grad_delta_vc": 0.254,
+    "head_subspace_rank": 32,
+    "theoretical_cos_max_in_head_subspace": 0.4379,
+    "relative_cos_to_subspace_max": 0.5801,
+    "tcav_q_from_logit_diff_pct": 100.0,
+    "mean_prob_directional_derivative": 6.749736207708446e-08,
+    "mean_prob_gradient_norm": 2.5525895571624126e-07,
+    "permutation_null_control": {
+      "num_permutations": 100,
+      "perm_cos_mean": -0.0001,
+      "perm_cos_std": 0.0163,
+      "perm_cos_max_abs": 0.0455,
+      "perm_tcav_mean_pct": 49.78,
+      "empirical_p_value_two_sided": 0.009901
+    },
+    "plot_path": "logs_v4\\cav_concept_cell_density_stage2_6concepts_v4.png"
+  },
+  {
+    "pair_name": "concept_stain_background_shift",
+    "role": "nuisance_color_shift",
+    "tag": "stage2_6concepts",
+    "seed": 42,
+    "checkpoint_seed": 42,
+    "checkpoint_path": "models_v4\\custom_cnn_v4_best.pth",
+    "datasets_dir": "datasets_v4_stage2_multiconcept",
+    "concepts_dir": "datasets_v4_stage2_multiconcept",
+    "concept_pairs_source": "datasets_v4_stage2_multiconcept\\manifest_v4.json",
+    "concept_pair_spec": {
+      "pair_name": "concept_stain_background_shift",
+      "role": "nuisance_color_shift",
+      "negative": {
+        "name": "stain_reference",
+        "mean_radius": 5.5,
+        "std_radius": 0.5,
+        "irregularity": 0.0,
+        "color_jitter": 0,
+        "spatial_override": null,
+        "tiles": []
+      },
+      "positive": {
+        "name": "stain_shifted",
+        "mean_radius": 5.5,
+        "std_radius": 0.5,
+        "irregularity": 0.0,
+        "color_jitter": 0,
+        "spatial_override": null,
+        "tiles": [
+          {
+            "name": "stain_shift",
+            "params": {
+              "dr": -22,
+              "dg": 18,
+              "db": -20
+            }
+          }
+        ]
+      }
+    },
+    "test_domain_context": {
+      "dataset_seed": 42,
+      "base_tiles": [],
+      "apply_base_tiles_to_concepts": false,
+      "shortcut_enabled": false,
+      "shortcut_force_all": false
+    },
+    "concepts_domain_context": {
+      "dataset_seed": 42,
+      "base_tiles": [],
+      "apply_base_tiles_to_concepts": false,
+      "shortcut_enabled": false,
+      "shortcut_force_all": false
+    },
+    "activation": "sigmoid",
+    "concept_split": {
+      "train": 160,
+      "val": 40
+    },
+    "probe_train_acc_pct": 100.0,
+    "probe_val_acc_pct": 100.0,
+    "target_test_filtering": {
+      "total": 150,
+      "correctly_classified": 150,
+      "used_for_gradients": 150,
+      "rejected_misclassified": 0,
+      "include_misclassified": false
+    },
+    "mean_p_cav_on_test_target": 0.0,
+    "active_rate_on_test_target_pct": 0.0,
+    "mean_p_cav_on_test_other": 0.0277,
+    "mean_cos_grad_delta_vc": -0.0558,
+    "head_subspace_rank": 32,
+    "theoretical_cos_max_in_head_subspace": 0.1622,
+    "relative_cos_to_subspace_max": -0.344,
+    "tcav_q_from_logit_diff_pct": 0.0,
+    "mean_prob_directional_derivative": -1.4720371395291583e-08,
+    "mean_prob_gradient_norm": 2.5525895571624126e-07,
+    "permutation_null_control": {
+      "num_permutations": 100,
+      "perm_cos_mean": -0.0022,
+      "perm_cos_std": 0.0187,
+      "perm_cos_max_abs": 0.0538,
+      "perm_tcav_mean_pct": 46.03,
+      "empirical_p_value_two_sided": 0.009901
+    },
+    "plot_path": "logs_v4\\cav_concept_stain_background_shift_stage2_6concepts_v4.png"
+  },
+  {
+    "pair_name": "concept_contrast_change",
+    "role": "nuisance_contrast",
+    "tag": "stage2_6concepts",
+    "seed": 42,
+    "checkpoint_seed": 42,
+    "checkpoint_path": "models_v4\\custom_cnn_v4_best.pth",
+    "datasets_dir": "datasets_v4_stage2_multiconcept",
+    "concepts_dir": "datasets_v4_stage2_multiconcept",
+    "concept_pairs_source": "datasets_v4_stage2_multiconcept\\manifest_v4.json",
+    "concept_pair_spec": {
+      "pair_name": "concept_contrast_change",
+      "role": "nuisance_contrast",
+      "negative": {
+        "name": "contrast_low",
+        "mean_radius": 5.5,
+        "std_radius": 0.5,
+        "irregularity": 0.0,
+        "color_jitter": 0,
+        "spatial_override": null,
+        "tiles": [
+          {
+            "name": "contrast",
+            "params": {
+              "factor": 0.7
+            }
+          }
+        ]
+      },
+      "positive": {
+        "name": "contrast_high",
+        "mean_radius": 5.5,
+        "std_radius": 0.5,
+        "irregularity": 0.0,
+        "color_jitter": 0,
+        "spatial_override": null,
+        "tiles": [
+          {
+            "name": "contrast",
+            "params": {
+              "factor": 1.35
+            }
+          }
+        ]
+      }
+    },
+    "test_domain_context": {
+      "dataset_seed": 42,
+      "base_tiles": [],
+      "apply_base_tiles_to_concepts": false,
+      "shortcut_enabled": false,
+      "shortcut_force_all": false
+    },
+    "concepts_domain_context": {
+      "dataset_seed": 42,
+      "base_tiles": [],
+      "apply_base_tiles_to_concepts": false,
+      "shortcut_enabled": false,
+      "shortcut_force_all": false
+    },
+    "activation": "sigmoid",
+    "concept_split": {
+      "train": 160,
+      "val": 40
+    },
+    "probe_train_acc_pct": 100.0,
+    "probe_val_acc_pct": 100.0,
+    "target_test_filtering": {
+      "total": 150,
+      "correctly_classified": 150,
+      "used_for_gradients": 150,
+      "rejected_misclassified": 0,
+      "include_misclassified": false
+    },
+    "mean_p_cav_on_test_target": 0.0,
+    "active_rate_on_test_target_pct": 0.0,
+    "mean_p_cav_on_test_other": 0.9982,
+    "mean_cos_grad_delta_vc": -0.0856,
+    "head_subspace_rank": 32,
+    "theoretical_cos_max_in_head_subspace": 0.1575,
+    "relative_cos_to_subspace_max": -0.5435,
+    "tcav_q_from_logit_diff_pct": 0.0,
+    "mean_prob_directional_derivative": -2.1773041197021894e-08,
+    "mean_prob_gradient_norm": 2.5525895571624126e-07,
+    "permutation_null_control": {
+      "num_permutations": 100,
+      "perm_cos_mean": 0.0025,
+      "perm_cos_std": 0.0212,
+      "perm_cos_max_abs": 0.0482,
+      "perm_tcav_mean_pct": 54.1,
+      "empirical_p_value_two_sided": 0.009901
+    },
+    "plot_path": "logs_v4\\cav_concept_contrast_change_stage2_6concepts_v4.png"
+  },
+  {
+    "pair_name": "concept_gaussian_noise",
+    "role": "nuisance_noise",
+    "tag": "stage2_6concepts",
+    "seed": 42,
+    "checkpoint_seed": 42,
+    "checkpoint_path": "models_v4\\custom_cnn_v4_best.pth",
+    "datasets_dir": "datasets_v4_stage2_multiconcept",
+    "concepts_dir": "datasets_v4_stage2_multiconcept",
+    "concept_pairs_source": "datasets_v4_stage2_multiconcept\\manifest_v4.json",
+    "concept_pair_spec": {
+      "pair_name": "concept_gaussian_noise",
+      "role": "nuisance_noise",
+      "negative": {
+        "name": "noise_free",
+        "mean_radius": 5.5,
+        "std_radius": 0.5,
+        "irregularity": 0.0,
+        "color_jitter": 0,
+        "spatial_override": null,
+        "tiles": []
+      },
+      "positive": {
+        "name": "noise_std15",
+        "mean_radius": 5.5,
+        "std_radius": 0.5,
+        "irregularity": 0.0,
+        "color_jitter": 0,
+        "spatial_override": null,
+        "tiles": [
+          {
+            "name": "gaussian_noise",
+            "params": {
+              "std": 15.0
+            }
+          }
+        ]
+      }
+    },
+    "test_domain_context": {
+      "dataset_seed": 42,
+      "base_tiles": [],
+      "apply_base_tiles_to_concepts": false,
+      "shortcut_enabled": false,
+      "shortcut_force_all": false
+    },
+    "concepts_domain_context": {
+      "dataset_seed": 42,
+      "base_tiles": [],
+      "apply_base_tiles_to_concepts": false,
+      "shortcut_enabled": false,
+      "shortcut_force_all": false
+    },
+    "activation": "sigmoid",
+    "concept_split": {
+      "train": 160,
+      "val": 40
+    },
+    "probe_train_acc_pct": 100.0,
+    "probe_val_acc_pct": 100.0,
+    "target_test_filtering": {
+      "total": 150,
+      "correctly_classified": 150,
+      "used_for_gradients": 150,
+      "rejected_misclassified": 0,
+      "include_misclassified": false
+    },
+    "mean_p_cav_on_test_target": 0.0,
+    "active_rate_on_test_target_pct": 0.0,
+    "mean_p_cav_on_test_other": 0.0132,
+    "mean_cos_grad_delta_vc": -0.1347,
+    "head_subspace_rank": 32,
+    "theoretical_cos_max_in_head_subspace": 0.3319,
+    "relative_cos_to_subspace_max": -0.4059,
+    "tcav_q_from_logit_diff_pct": 0.0,
+    "mean_prob_directional_derivative": -3.468525632721356e-08,
+    "mean_prob_gradient_norm": 2.5525895571624126e-07,
+    "permutation_null_control": {
+      "num_permutations": 100,
+      "perm_cos_mean": -0.0012,
+      "perm_cos_std": 0.0185,
+      "perm_cos_max_abs": 0.0541,
+      "perm_tcav_mean_pct": 47.14,
+      "empirical_p_value_two_sided": 0.009901
+    },
+    "plot_path": "logs_v4\\cav_concept_gaussian_noise_stage2_6concepts_v4.png"
+  }
+]
