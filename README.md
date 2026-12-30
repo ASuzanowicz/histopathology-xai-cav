@@ -4,208 +4,190 @@ Repozytorium badawcze do pracy dyplomowej magisterskiej realizowanej na Uniwersy
 - **Temat (PL):** *Opracowanie i ocena metod wyjaśniania decyzji sieci neuronowych opartych na pojęciach interpretowalnych w klasyfikacji obrazów histopatologicznych*
 - **Temat (EN):** *Development and Evaluation of Neural Network Decision Explanation Methods Based on Interpretable Concepts for Histopathological Image Classification*
 - **Promotor:** dr hab. inż. Marek Kowal, prof. UZ
-- **Aktualny etap:** **Architektura V4.3** — zweryfikowana kontrola pozytywna Etapu 1 (`v4.0-stage1-baseline`) oraz pełna gotowość potoku do Etapu 2 (audyt 6 pojęć i test odporności na szum) i Etapu 3 (plan kontrfaktyczny $2 \times 2$ dla detekcji skrótów decyzyjnych)
+- **Aktualny etap:** **Architektura V4.3** — kompletny, prowadzony menu potok badawczy obejmujący kontrolę pozytywną (Etap 1), audyt swoistości na 6 pojęciach (Etap 2A), testy odporności na pojedyncze i łączone zaburzenia obrazu (Etap 2B), detekcję skrótów decyzyjnych w planie kontrfaktycznym $2 \times 2$ (Etap 3) oraz analizę wieloziarnową (`mean ± std`).
 
 ---
 
-## 1. Co robią poszczególne programy i pliki?
+## 1. Szybki start (bez wpisywania długich komend)
 
-Projekt rozdzielono na cztery niezależne moduły Pythona oraz trzy deklaratywne pliki konfiguracyjne JSON, zapewniając pełną separację generowania danych, treningu/ewaluacji modelu oraz nieinwazyjnej analizy pojęciowej (*post-hoc*):
+Projekt wyposażono w interaktywny przewodnik (`URUCHOM.bat` / `run_experiments.py`), który sam sprawdza wymagane dane oraz modele, wyjaśnia cel każdego kroku prostym językiem i chroni bazowe wyniki przed przypadkowym nadpisaniem.
 
-| Plik w repozytorium | Rola w potoku badawczym | Co dokładnie robi? |
-| :--- | :--- | :--- |
-| **`generator_v4.py`** | **KROK 1 — Generator danych** | Dwuwarstwowy generator syntetycznych preparatów H&E. Tworzy zbiory klasyfikacyjne (`train`, `val`, `test`) oraz zbiory pojęciowe (`concepts/`), zapisując pełny ślad parametrów i dokładne pokrycie jądrami (maska binarna `LINE_8`) w `manifest_v4.json`. Obsługuje izolację katalogów (`--out-dir`), zaburzenia (`--tile`), ziarna losowości (`--seed`) oraz warianty kontrfaktyczne skrótów (`--no-shortcut`, `--force-shortcut`). |
-| **`model_v4.py`** | **Definicja sieci CNN** | Moduł architektury `CustomHistologyCNN`: 4 bloki splotowe bez `AdaptiveAvgPool2d`, bezpośrednie spłaszczenie `Flatten` do wektora $h \in \mathbb{R}^{4096}$ oraz głowa klasyfikująca MLP (`4096 → 32 → 2`). Importowany automatycznie przez `train_v4.py` i `cav_v4.py`. |
-| **`train_v4.py`** | **KROK 2 — Trening i ewaluacja CNN** | Dwutrybowy moduł klasyfikacji: (1) pełny trening od zera (`--auto`) z *Early Stoppingiem*, izolacją wag i logów (`--model-name`), zapisem `seed`, `hyperparameters` i `model_config` w checkpoincie/JSON; lub (2) bezpieczna ewaluacja zamrożonego modelu (`--eval-only --datasets-dir`) z zapisem metadanych pochodzenia wag (`checkpoint_seed`, `checkpoint_trained_on`). Weryfikuje kolejność klas między `ImageFolder`, JSON i plikiem `.pth`. |
-| **`cav_v4.py`** | **KROK 3 — Wyjaśnianie XAI (CAV/TCAV)** | Wczytuje zamrożony model CNN, odcina go po warstwie `Flatten (4096D)` i dopina pojedynczy neuron liniowy (`Sigmoid`/`Tanh`, próg `0.5`). Automatycznie czyta definicje pojęć z `manifest_v4.json` katalogu `--concepts-dir`, wyznacza wrażliwość $\text{TCAV}_Q$, zgodność kierunkową $\cos$ z różnicą logitów w `float64`, pułap podprzestrzeni $\cos_{\max}$ oraz test permutacyjny ($K = 100$ sond na przetasowanych etykietach). |
-| **`config_v4.json`** | **Konfiguracja Etapu 1** | Scenariusz bazowy (kontrola pozytywna): czyste tło, zróżnicowanie wielkości jąder (`3.5 px` vs `7.5 px`), jedna para pojęć wielkości komórek. |
-| **`config_stage2_multiconcept.json`** | **Konfiguracja Etapu 2A** | Audyt 6 pojęć interpretowalnych na modelu bazowym (wielkość, nieregularność kształtu, gęstość $\lambda$, przesunięcie barwy, kontrast, szum Gaussa). |
-| **`config_stage3_shortcut.json`** | **Konfiguracja Etapu 3** | Scenariusz *shortcut learning*: trudniejsza morfologia (`4.5 px` vs `6.2 px`) ze znacznikiem `corner_marker` (`95%` w klasie chorej) oraz 3 parami pojęć (cecha biologiczna, artefakt, kontrola negatywna). |
-| **`logs_v4/`** | **Wyniki i wykresy** | Lekkie raporty JSON/CSV i wykresy diagnostyczne PNG (ciężkie katalogi `datasets_*/`, `models_*/` i `.venv/` są wykluczone w `.gitignore`). |
+### Uruchomienie w systemie Windows (najprostsze)
+1. Kliknij dwukrotnie plik **`URUCHOM.bat`** w głównym katalogu projektu.
+   *(Jeśli uruchamiasz projekt po raz pierwszy i nie masz jeszcze folderu `.venv`, skrypt sam zaproponuje automatyczne utworzenie środowiska wirtualnego i instalację bibliotek z `requirements.txt`).*
+2. Wybierz numer scenariusza z menu `[1]`–`[7]` i zatwierdzaj podpowiadane kroki klawiszem `ENTER`.
 
----
-
-## 2. Przygotowanie środowiska (Python 3.11+ / CUDA `cu126`)
-
+### Uruchomienie z poziomu PyCharm lub terminala
+Uruchom przyciskiem **Run** plik **`run_experiments.py`** albo wpisz w terminalu:
 ```powershell
-# 1. Utworzenie i aktywacja środowiska wirtualnego (Windows PowerShell)
+python run_experiments.py
+```
+
+**Zalecana kolejność poznawania projektu:**
+- Zacznij od opcji **`[1]` (Etap 1)** — zapewnia ona wygenerowanie czystego zbioru odniesienia (`datasets_v4/`) oraz wytrenowanego modelu bazowego (`models_v4/custom_cnn_v4_best.pth`).
+- Następnie w dowolnej kolejności uruchamiaj **`[2]` (Audyt 6 pojęć)**, **`[3]` (Zaburzenia pojedyncze lub wszystkie naraz)**, **`[4]` (Skrót decyzyjny $2 \times 2$)**, **`[5]` (Test wieloziarnowy)** lub **`[6]` (Własny eksperyment „od A do Z”)**.
+
+---
+
+## 2. Mapa plików — za co odpowiada każdy program?
+
+| Plik w repozytorium | Rola w projekcie | Co dokładnie robi? |
+| :--- | :--- | :--- |
+| **`URUCHOM.bat`** | **Skrót startowy (Windows)** | Ustawia kodowanie UTF-8, sprawdza/instaluje środowisko `.venv` i otwiera interaktywny przewodnik `run_experiments.py`. |
+| **`run_experiments.py`** | **Przewodnik po badaniach** | Wyświetla opisy wszystkich eksperymentów, pilnuje spójności katalogów danych i modeli, uruchamia właściwe moduły z odpowiednimi flagami (wypisując każdą komendę na ekranie) i drukuje zbiorcze tabele wniosków. |
+| **`generator_v4.py`** | **KROK 1 — Generator tkanek** | Dwuwarstwowy generator syntetycznych preparatów H&E (`128×128 px`). Tworzy obrazy klas (`train`/`val`/`test`) oraz zbiory pojęć (`concepts/`), liczy dokładne pokrycie jądrami maską binarną `LINE_8` i zapisuje `manifest_v4.json`. |
+| **`model_v4.py`** | **Architektura sieci CNN** | Definiuje sieć `CustomHistologyCNN` (4 bloki splotowe bez `AdaptiveAvgPool2d`, spłaszczenie `Flatten = 4096` oraz głowa MLP `4096 → 32 → 2`). |
+| **`train_v4.py`** | **KROK 2 — Trening / ocena CNN** | Trenuje nowy model CNN od zera (`--auto`) z izolacją wag i logów (`--model-name`) ALBO ocenia zamrożony model na nowym, trudniejszym zbiorze testowym bez ponownego uczenia (`--eval-only`). |
+| **`cav_v4.py`** | **KROK 3 — Wyjaśnianie CAV/TCAV** | Zamraża sieć CNN, dopina po warstwie `Flatten` pojedynczy neuron liniowy uczony rozpoznawać badane pojęcie, wyznacza wrażliwość $\text{TCAV}_Q$, zgodność cosinusową $\cos$ z gradientem decyzji w `float64`, pułap podprzestrzeni $\cos_{\max}$ oraz test permutacyjny ($K = 100$). |
+| **`config_v4.json`** | **Konfiguracja Etapu 1** | Czyste tło, proste okrągłe komórki różniące się wyłącznie promieniem (`3.5 px` vs `7.5 px`). |
+| **`config_stage2_multiconcept.json`** | **Konfiguracja Etapu 2A** | Definicje 6 par pojęć interpretowalnych do audytu swoistości modelu bazowego. |
+| **`config_stage3_shortcut.json`** | **Konfiguracja Etapu 3** | Trudniejsza morfologia (`4.5 px` vs `6.2 px`) ze sztucznym artefaktem skrótu w rogu obrazu (`corner_marker`, `95%` w klasie chorej). |
+
+---
+
+## 3. Opis merytoryczny eksperymentów — co badamy i jak zbudowany jest każdy etap?
+
+### 3.1. Etap 1 (`[1]` w menu) — Czym jest „kontrola pozytywna” i dlaczego od niej zaczynamy?
+W naukach eksperymentalnych **kontrola pozytywna** to test sprawdzający samą aparaturę pomiarową (tutaj: metodę wyjaśniania CAV/TCAV) w warunkach, w których **z góry znamy prawidłową odpowiedź**.
+- **Budowa danych:** Generujemy syntetyczne obrazy na jednolitym różowym tle (eozyna) z fioletowymi okrągłymi jądrami (hematoksylina) rozmieszczonymi losowo procesem Poissona ($\lambda = 40$ komórek na obraz). Klasa zdrowa (`class_0_healthy`) zawiera wyłącznie małe jądra (średni promień `3.5 px`), a klasa chora (`class_1_tumor`) duże jądra (`7.5 px`). Brak szumu, plam i artefaktów. Osobno generujemy parę zbiorów pojęciowych: małe komórki (`3.0 px`) oraz duże komórki (`8.0 px`).
+- **Budowa modelu i sondy:** Sieć `CustomHistologyCNN` uczy się odróżniać klasę zdrową od chorej (nie mając dostępu do zbioru pojęć). Następnie zamrażamy jej wagi, po warstwie `Flatten (4096D)` dopinamy pojedynczy neuron liniowy uczony odróżniać pojęcie małych i dużych komórek i sprawdzamy, czy przesunięcie cech obrazu w kierunku „dużych komórek” faktycznie zwiększa pewność diagnozy choroby.
+- **Po co to robimy?** Skoro jedyną różnicą między klasami jest wielkość jąder, poprawnie działająca metoda XAI musi wykazać wysoką trafność neuronu pojęciowego, dodatni wpływ $\text{TCAV}_Q$ bliski `100%` oraz istotny statystycznie cosinus zgodności ($p < 0{,}05$ w teście permutacyjnym na 100 losowych przetasowaniach etykiet). Potwierdza to sprawność całego potoku przed przejściem do trudniejszych badań.
+
+---
+
+### 3.2. Etap 2A (`[2]` w menu) — Czym jest „audyt 6 pojęć” i jak działa?
+W Etapie 1 badaliśmy tylko jedno pojęcie. Rodzi to naturalne pytanie krytyczne: **skąd wiemy, że metoda CAV nie zwraca wysokiego wyniku dla dowolnej zmiany na obrazie?**
+- **Zasada działania audytu:** Bierzemy **ten sam, zamrożony model bazowy z Etapu 1** (niczego nie trenujemy od nowa!) i przepuszczamy przez niego 6 zupełnie różnych par pojęć wygenerowanych w osobnym katalogu `datasets_v4_stage2_multiconcept/`. W pojęciach kontrolnych wielkość jąder jest wyrównana (`5.5 px`), a zmienia się wyłącznie jedna cecha:
+  1. **`concept_cell_size` (Kontrola pozytywna — wielkość jąder `3.0` vs `8.0 px`):** prawdziwa cecha, na której uczono model — punkt odniesienia.
+  2. **`concept_cell_irregularity` (Kształt komórek — koła vs wydłużone elipsy):** półosie elipsy wynoszą $r \cdot s$ oraz $r / s$, co zachowuje **dokładnie to samo pole powierzchni pojedynczego jądra** ($\pi (r \cdot s)(r / s) = \pi r^2$), a więc identyczną ilość fioletowego barwnika na obrazie. Sprawdza, czy model nie myli wydłużenia kształtu z powiększeniem jądra.
+  3. **`concept_cell_density` (Gęstość komórek — $\lambda = 20$ vs $\lambda = 75$ przy stałym promieniu `5.5 px`):** celowo wprowadzona **zmienna współzależna (zakłócająca)**. Większa liczba komórek zwiększa łączną powierzchnię fioletowego barwnika na obrazie dokładnie tak samo, jak większy promień jąder. Dodatni wynik dla tego pojęcia ujawnia ważną właściwość sieci CNN: model wspomaga decyzję globalnym udziałem fioletowych pikseli hematoksyliny.
+  4. **`concept_stain_background_shift` (Przesunięcie odcienia barwienia H&E)**, **5. `concept_contrast_change` (Zmiana kontrastu)** oraz **6. `concept_gaussian_noise` (Szum Gaussa):** zakłócenia techniczne nieobecne podczas treningu modelu bazowego. Pokazują, czy niezaugmentowana sieć jest obojętna, czy przypadkowo wrażliwa na nieznane zmiany kolorymetryczne.
+
+---
+
+### 3.3. Etap 2B (`[3]` w menu) — Test odporności na zaburzenia (pojedyncze, łączone oraz wszystkie 4 naraz)
+Ten etap bada, jak pogorszenie jakości preparatu wpływa na **trafność zamrożonego modelu z Etapu 1** oraz na **stabilność wyjaśnień CAV**.
+- **Dostępne zaburzenia w przewodniku:**
+  - pojedynczo: **szum Gaussa** (`gaussian_noise`), **rozmycie optyczne** (`gaussian_blur`), **zmiana kontrastu** (`contrast`) lub **przesunięcie barwienia H&E** (`stain_shift`),
+  - **kombinacja wielu lub wszystkich 4 zaburzeń jednocześnie** na tym samym preparacie — nakładana kaskadowo w fizycznej kolejności powstawania obrazu mikroskopowego: `stain_shift` (chemia barwienia) $\to$ `contrast` (oświetlenie) $\to$ `gaussian_blur` (optyka obiektywu) $\to$ `gaussian_noise` (szum matrycy kamery),
+  - **automatyczna seria porównawcza** — uruchamia po kolei każde z 4 zaburzeń oraz wariant ze wszystkimi 4 zaburzeniami naraz i zestawia wyniki we wspólnej tabeli.
+- **Jak chronione są dane i model?** Dzięki odseparowanym strumieniom losowym (`STREAM_SCENE` i `STREAM_TILES`) komórki leżą w dokładnie tych samych miejscach co w zbiorze czystym, każdy zestaw trafia do osobnego katalogu `datasets_v4_<tag>/`, a sieć jest wyłącznie oceniana (`--eval-only`).
+- **Dwa warianty analizy CAV dla każdego zaburzenia:**
+  - *Wariant A (czyste pojęcia wzorcowe z `datasets_v4` + zaburzony zbiór testowy)* — mierzy **dryf reprezentacji** (czy wektor pojęcia wyznaczony na czystych wzorcach nadal działa, gdy obraz testowy jest zaszumiony).
+  - *Wariant B (zaburzone pojęcia + zaburzony zbiór testowy)* — mierzy **separowalność w domenie zaburzonej** (czy po pokazaniu sondzie zaszumionych przykładów pojęcia nadal wykrywa ona wpływ wielkości jąder na decyzję sieci).
+
+---
+
+### 3.4. Etap 3 (`[4]` w menu) — Detekcja skrótu decyzyjnego (*Shortcut Learning*) i plan kontrfaktyczny $2 \times 2$
+W diagnostyce obrazowej groźnym zjawiskiem jest tzw. efekt „Mądrego Hansa” (*shortcut learning*): jeśli preparaty chorych pacjentów mają drobny artefakt techniczny (np. znacznik skanera lub kreskę markera w rogu), sieć uczy się tego łatwego znacznika zamiast trudnej morfologii komórek.
+- **Jak skonstruowano pułapkę skrótu?**
+  1. Cechę biologiczną utrudniono: promienie jąder w klasie zdrowej (`4.5 ± 0.7 px`) i chorej (`6.2 ± 0.8 px`) częściowo się nakładają i mają lekką nieregularność (`0.15`).
+  2. Do `95%` obrazów klasy chorej dodano w lewym górnym rogu mały ciemny kwadrat `14×14 px` (`corner_marker`), natomiast w klasie zdrowej nie ma go wcale (`0%`).
+  3. Na takich danych trenujemy od zera **osobny model skrótowy** (`models_v4/custom_cnn_v4_shortcut.pth`), nie ruszając modelu z Etapu 1.
+- **Behawioralny plan kontrfaktyczny $2 \times 2$ (dowód, czym naprawdę kieruje się sieć):**
+  Generator tworzy trzy bliźniacze zbiory o identycznym układzie komórek, różniące się wyłącznie obecnością kwadratu w rogu:
+
+  | Rzeczywista klasa tkanki | Zbiór czysty BEZ znacznika (`--no-shortcut`, 0%) | Zbiór z WYMUSZONYM znacznikiem (`--force-shortcut`, 100%) | Co udowadnia porównanie? |
+  | :--- | :--- | :--- | :--- |
+  | **Zdrowa (`class_0_healthy`)** | Punkt odniesienia (prawidłowo rozpoznane zdrowe) | **Test wystarczalności skrótu:** ile zdrowych tkanek model błędnie uzna za chore tylko przez doklejony znacznik? | Czy sam znacznik wystarcza do wywołania fałszywej diagnozy choroby. |
+  | **Chora (`class_1_tumor`)** | **Test konieczności skrótu:** ile chorych tkanek model przeoczy (uzna za zdrowe), gdy zabierzemy im znacznik? | Punkt odniesienia (chore tkanki ze znacznikiem) | Czy po usunięciu znacznika model potrafi jeszcze rozpoznać chorobę po samych komórkach. |
+
+- **Weryfikacja metodą CAV + kontrola krzyżowa:**
+  Analiza CAV porównuje na modelu skrótowym wpływ trzech pojęć: biologicznego rozmiaru jąder (`shortcut_biological_cell_size`), artefaktu w rogu (`shortcut_artifact_corner_marker`) oraz nieistotnej zmiany kształtu (`shortcut_negative_control_irregularity`). Następnie wykonujemy **kontrolę krzyżową**: dokładnie te same 3 pojęcia badamy na uczciwym modelu z Etapu 1 (ocenianym na czystym zbiorze `datasets_v4_stage3_clean`). Silny, istotny wpływ `corner_marker` w modelu skrótowym przy wyniku losowym w modelu bazowym stanowi bezpośredni dowód skuteczności metody CAV w wykrywaniu skrótów decyzyjnych.
+
+---
+
+### 3.5. Test wieloziarnowy (`[5]` w menu) — Powtarzalność statystyczna dla 3–5 losowań `seed`
+Pojedynczy przebieg uczenia maszynowego zależy od ziarna losowości (`seed = 42`). Aby wyniki w tabelach końcowych pracy dyplomowej były odporne na zarzut przypadkowego losowania:
+- Program powtarza wybrany scenariusz (Etap 1 lub Etap 3) dla kilku niezależnych ziaren (np. `42, 43, 44`), za każdym razem tworząc odizolowany folder danych (`datasets_v4_*_seed<N>/`), trenując od zera osobny model (`custom_cnn_v4_*_seed<N>.pth`) i wykonując pełny test CAV.
+- Po zakończeniu serii przewodnik automatycznie wylicza **średnią arytmetyczną oraz odchylenie standardowe (`mean ± std`)** dla skuteczności CNN, trafności sondy CAV, $\text{TCAV}_Q$ i cosinusa zgodności, zapisując gotowe zestawienie w `logs_v4/multiseed_summary_*_v4.json`.
+
+---
+
+### 3.6. Tryb własny (`[6]` w menu) — Jak bezpiecznie przeprowadzić własny eksperyment „od A do Z”?
+Chcąc przetestować własne ustawienia (np. inną gęstość komórek $\lambda$, inne promienie jąder, własne kolory lub własną kombinację szumu), najlepiej wybrać w opcji `[6]` **Kreator „od A do Z” (ścieżka `[1]`)**:
+1. **Krok A (Dane):** Otwiera 5-punktowe menu generatora (wciśnięcie `ENTER` zachowuje wartość domyślną) i zapisuje wygenerowane obrazy w nowym katalogu, nie nadpisując `datasets_v4/`.
+2. **Krok B (Model):** Kreator automatycznie podchwytuje nazwę świeżo utworzonego katalogu i pyta, czy **wytrenować dla niego nowy, osobny model CNN** (właściwe, gdy zmieniono cechy klas), czy **zbadać na nim zamrożony model bazowy z Etapu 1** (właściwe, gdy dodano tylko nowe zaburzenie obrazu).
+3. **Krok C (Wyjaśnienie CAV):** Kreator sam przekazuje właściwą parę *(Twój folder danych + Twój model)* do `cav_v4.py` i zapisuje wykresy pod wybraną etykietą.
+
+---
+
+## 4. Ręczna instalacja środowiska i ściągawka komend CLI (dla zaawansowanych)
+
+### 4.1. Przygotowanie środowiska w terminalu (Python 3.11+ / opcjonalnie GPU CUDA `cu126`)
+```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 # (Linux / macOS: source .venv/bin/activate)
 
-# 2. Aktualizacja pip i instalacja PyTorch z obsługą GPU CUDA 12.6 (opcjonalnie dla kart NVIDIA)
 pip install --upgrade pip
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
-# 3. Instalacja pozostałych zależności projektu
+# Opcjonalnie dla kart NVIDIA z obsługą CUDA 12.6 (na samym CPU ten wiersz można pominąć):
+pip install torch torchvision --index-url [https://download.pytorch.org/whl/cu126](https://download.pytorch.org/whl/cu126)
+
 pip install -r requirements.txt
 ```
-*(W środowisku bez karty GPU NVIDIA krok 2 można pominąć — `pip install -r requirements.txt` zainstaluje wersję CPU).*
 
----
-
-## 3. Dokładna instrukcja uruchamiania poszczególnych testów
-
-Wszystkie polecenia wykonuje się z głównego katalogu repozytorium (`histopathology_xai_cav`) w aktywnym środowisku `.venv`.
-
-### Test 0 — Kontrola wymiarów architektury sieci (`model_v4.py`)
-Weryfikuje kształty tensorów (`Flatten = [4, 4096]`, pierwsza warstwa głowy `W_1 = [32, 4096]`, wyjście `[4, 2]`).
+### 4.2. Równoważne wywołania wiersza poleceń (wykonywane pod spodem przez `run_experiments.py`)
 ```powershell
+# Test kontrolny wymiarów sieci CNN:
 python model_v4.py
-```
 
----
-
-### Test 1 (Etap 1) — Kontrola pozytywna na prostych komórkach (`v4.0-stage1-baseline`)
-**Cel:** weryfikacja pełnego potoku badawczego na czystym tle bez szumu i artefaktów przy znanej cesze różnicującej klasy (wielkość jąder komórkowych).
-
-```powershell
-# 1. Wygenerowanie bazowego zbioru danych i pojęć (datasets_v4/)
+# Etap 1 — Kontrola pozytywna:
 python generator_v4.py --auto
-
-# 2. Trening modelu bazowego (models_v4/custom_cnn_v4_best.pth) i zapis logów w logs_v4/
 python train_v4.py --auto
-
-# 3. Analiza CAV/TCAV i test permutacyjny (K = 100)
 python cav_v4.py
 
-# (Opcjonalnie) Weryfikacja równoważności aktywacji Tanh przy tym samym progu 0.5:
-python cav_v4.py --activation tanh --tag baseline_tanh
-```
-**Generowane artefakty:** `datasets_v4/manifest_v4.json`, `models_v4/custom_cnn_v4_best.pth`, `logs_v4/learning_curves_v4.png`, `logs_v4/training_history_v4.csv`, `logs_v4/training_summary_v4.json`, `logs_v4/cav_positive_control_cell_size_v4.png`, `logs_v4/cav_summary_v4.json`.
-
----
-
-### Test 2A (Etap 2A) — Audyt 6 pojęć interpretowalnych na zamrożonym modelu bazowym
-**Cel:** ocena swoistości CAV dla 6 pojęć (wielkość jąder, nieregularność kształtu przy zachowaniu pola elipsy $\pi(r\cdot s)(r/s)=\pi r^2$, gęstość Poissona $\lambda$ jako zmienna skorelowana z pokryciem barwnikiem, zmiana barwy, kontrast oraz szum Gaussa) przy zachowanym wspólnym marginesie `14.0 px` i zbiorze testowym identycznym z bazą.
-
-```powershell
-# 1. Wygenerowanie 6 par pojęć w osobnym katalogu (datasets_v4_stage2_multiconcept/)
+# Etap 2A — Audyt 6 pojęć na zamrożonym modelu bazowym:
 python generator_v4.py --config config_stage2_multiconcept.json --auto
-
-# 2. Ocena wszystkich 6 pojęć na zamrożonym modelu bazowym (definicje czytane z manifestu)
 python cav_v4.py --config config_stage2_multiconcept.json --tag stage2_6concepts
-```
 
----
-
-### Test 2B (Etap 2B) — Odporność zamrożonego modelu na szum (dryf reprezentacji vs domena dopasowana)
-**Cel:** ocena wpływu szumu Gaussa (`std = 12.0`, nałożonego na bitowo identyczne komórki z `seed = 42`) na skuteczność zamrożonego modelu bazowego oraz porównanie czystej sondy wzorcowej z sondą dopasowaną do domeny zaszumionej.
-
-```powershell
-# 1. Wygenerowanie zaszumionego zbioru w OSOBNYM katalogu (datasets_v4 pozostaje nietknięte)
+# Etap 2B — Pojedyncze zaburzenie (szum) oraz wszystkie 4 zaburzenia nałożone jednocześnie:
 python generator_v4.py --auto --tile gaussian_noise:std=12.0 --out-dir datasets_v4_noise12 --apply-tiles-to-concepts
-
-# 2. Bezpieczna ewaluacja zamrożonego modelu bazowego (BEZ treningu i BEZ nadpisywania .pth)
 python train_v4.py --eval-only --datasets-dir datasets_v4_noise12 --tag noise_std12
-
-# 3A. Test dryfu reprezentacji: czyste pojęcia wzorcowe (datasets_v4) + zaszumiony test
 python cav_v4.py --datasets-dir datasets_v4_noise12 --concepts-dir datasets_v4 --tag noise12_clean_concepts
-
-# 3B. Test w domenie zaburzonej: zaszumione pojęcia + zaszumiony test
 python cav_v4.py --datasets-dir datasets_v4_noise12 --tag noise12_matched_concepts
-```
-*(Analogicznie można badać rozmycie `--tile gaussian_blur:ksize=5`, kontrast `--tile contrast:factor=0.7` lub przesunięcie barwienia `--tile stain_shift:dr=-22,dg=18,db=-20`, kierując każdy wariant do osobnego `--out-dir`).*
 
----
+python generator_v4.py --auto --tile stain_shift:dr=-15,dg=12,db=-15 --tile contrast:factor=0.8 --tile gaussian_blur:ksize=3 --tile gaussian_noise:std=10.0 --out-dir datasets_v4_all4 --apply-tiles-to-concepts
+python train_v4.py --eval-only --datasets-dir datasets_v4_all4 --tag all4_combined
+python cav_v4.py --datasets-dir datasets_v4_all4 --concepts-dir datasets_v4 --tag all4_clean_concepts
+python cav_v4.py --datasets-dir datasets_v4_all4 --tag all4_matched_concepts
 
-### Test 3 (Etap 3) — Detekcja skrótu decyzyjnego (*Shortcut Learning*), plan kontrfaktyczny $2 \times 2$ i kontrola krzyżowa
-**Cel:** sprawdzenie, czy model uczony na trudniejszej morfologii (`4.5 px` vs `6.2 px`) ze znacznikiem `corner_marker` (`95%` w klasie chorej) porzuca cechy komórkowe na rzecz skrótu oraz czy metoda CAV niezawodnie to wykrywa.
-
-```powershell
-# 1. Wygenerowanie TRZECH sparowanych zbiorów o identycznym rozmieszczeniu i wymiarach komórek:
-#    a) Zbiór główny ze skorelowanym znacznikiem (95% w class_1_tumor)
+# Etap 3 — Skrót decyzyjny, plan kontrfaktyczny 2x2 i kontrola krzyżowa na modelu bazowym:
 python generator_v4.py --config config_stage3_shortcut.json --auto
-#    b) Wariant kontrfaktyczny BEZ znacznika w obu klasach (test konieczności artefaktu)
 python generator_v4.py --config config_stage3_shortcut.json --auto --no-shortcut --out-dir datasets_v4_stage3_clean
-#    c) Wariant kontrfaktyczny ZE ZNACZNIKIEM w 100% obu klas (test wystarczalności artefaktu)
 python generator_v4.py --config config_stage3_shortcut.json --auto --force-shortcut --out-dir datasets_v4_stage3_artifact
-
-# 2. Trening odizolowanego modelu skrótowego (models_v4/custom_cnn_v4_shortcut.pth + osobne logi)
 python train_v4.py --config config_stage3_shortcut.json --auto
-
-# 3. Behawioralny test kontrfaktyczny 2x2 na zamrożonym modelu skrótowym:
-#    a) Test konieczności (wiersz class_1_tumor: ile chorych tkanek bez znacznika uznano za zdrowe)
 python train_v4.py --config config_stage3_shortcut.json --eval-only --datasets-dir datasets_v4_stage3_clean --tag shortcut_on_clean_counterfactual
-#    b) Test wystarczalności (wiersz class_0_healthy: ile zdrowych tkanek ze znacznikiem uznano za chore)
 python train_v4.py --config config_stage3_shortcut.json --eval-only --datasets-dir datasets_v4_stage3_artifact --tag shortcut_on_artifact_counterfactual
-
-# 4. Analiza CAV modelu skrótowego (wielkość jąder vs znacznik corner_marker vs kontrola negatywna)
 python cav_v4.py --config config_stage3_shortcut.json --tag stage3_shortcut
-
-# 5. Kontrola krzyżowa (Sanity Check): te same 3 pojęcia Etapu 3 na MODELU BAZOWYM,
-#    który nigdy nie widział znacznika (ocenianym na czystych obrazach ze swojego rozkładu)
 python cav_v4.py --config config_stage3_shortcut.json --checkpoint models_v4/custom_cnn_v4_best.pth --datasets-dir datasets_v4_stage3_clean --concepts-dir datasets_v4_stage3_shortcut --tag stage3_concepts_on_baseline
 ```
 
 ---
 
-### Test 4 (Opcjonalny) — Powtarzalność wieloziarnowa (3–5 seedów do tabel końcowych pracy)
-Umożliwia wyznaczenie średniej i odchylenia standardowego (`mean ± std`) z wielu niezależnych uruchomień bez modyfikacji plików JSON:
+## 5. Podsumowanie architektury technicznej V4.3
 
-```powershell
-foreach ($s in 42, 43, 44) {
-    python generator_v4.py --config config_stage3_shortcut.json --auto --seed $s --out-dir "datasets_v4_s3_seed$s"
-    python train_v4.py --config config_stage3_shortcut.json --auto --seed $s --datasets-dir "datasets_v4_s3_seed$s" --model-name "custom_cnn_v4_s3_seed$s.pth"
-    python cav_v4.py --config config_stage3_shortcut.json --seed $s --datasets-dir "datasets_v4_s3_seed$s" --checkpoint "models_v4/custom_cnn_v4_s3_seed$s.pth" --tag "stage3_seed$s"
-}
-```
-
-### Uruchamianie interaktywne (przycisk Run w PyCharm)
-- `python generator_v4.py` bez flag uruchamia 5-etapowe menu wyboru parametrów (barwy RGB, gęstość $\lambda$, morfologia, kafelki zaburzeń oraz osobny katalog wyjściowy).
-- `python train_v4.py` bez flag automatycznie uruchamia trening przy braku pliku `.pth`, a gdy model już istnieje, otwiera wybór między bezpieczną ewaluacją **`[1]`** a nowym treningiem z osobną nazwą wag i opcjonalną kopią zapasową **`[2]`**.
-
----
-
-## 4. Stos technologiczny i architektura klas
-
-### 4.1. Wykorzystane narzędzia i wzorce projektowe
-| Narzędzie / Mechanizm | Rola w projekcie | Uzasadnienie |
+| Element potoku | Rozwiązanie zastosowane w V4.3 | Uzasadnienie badawcze i inżynierskie |
 | :--- | :--- | :--- |
-| **PyTorch & Torchvision** | Budowa i trening `CustomHistologyCNN`, ekstrakcja `Flatten(4096)`, sonda CAV i `autograd`. | Precyzyjna kontrola grafu obliczeniowego oraz pochodne kierunkowe różnicy logitów w `float64`. |
-| **NumPy (`PCG64` / `SeedSequence`)** | Trzy odseparowane strumienie PRNG (`STREAM_SCENE`, `STREAM_GATE`, `STREAM_TILES`). | Zmiana szumu lub bramki artefaktu (`--no-shortcut` / `--force-shortcut`) zachowuje identyczne położenia i rozmiary komórek. |
-| **OpenCV (`cv2`)** | Rasteryzacja elips (`LINE_AA`), równoległa binarna maska pokrycia (`LINE_8`) i zapis PNG. | Renderowanie zamknięte wyłącznie w Warstwie 2; maska `LINE_8` usuwa zawyżanie powierzchni małych jąder przez obwódkę antyaliasingu. |
-| **scikit-learn** | Macierz pomyłek oraz metryki `precision`, `recall`, `F1-score`. | Standaryzowana ocena jakości klasyfikacji na zbiorach czystych, zaburzonych i kontrfaktycznych. |
-| **Wzorce: Strategia, Rejestr, Fabryka** | Dekoratory `@register_tile` i `@register_spatial` z fabrykami obiektów. | Zasada *Open/Closed*: dodanie nowego zaburzenia lub rozkładu przestrzennego nie wymaga modyfikacji głównej pętli generatora. |
-
-### 4.2. Kluczowe klasy i metody w poszczególnych modułach
-- **`generator_v4.py`:**
-  - *Warstwa 1 (model abstrakcyjny RGB):* `NucleusSpec`, `TileSpec`, `SlideSceneModel`, `SceneModelBuilder.build_scene(...)`, `validate_shared_margin(...)` (wspólny margines `14.0 px` eliminujący niezamierzony skrót brzegowy po usunięciu `AdaptiveAvgPool2d`), `PoissonSpatialStrategy` (CSR, $N \sim \text{Poisson}(\lambda)$).
-  - *Rejestr kafelków (`TILE_REGISTRY`):* `GaussianNoiseTile`, `GaussianBlurTile`, `ContrastTile`, `StainShiftTile`, `CornerMarkerArtifactTile`.
-  - *Warstwa 2 (renderer):* `OpenCVSlideRenderer.render_rgb(...)` — równoległe renderowanie `LINE_AA` oraz maski binarnej `LINE_8` (`coverage_exact_mean` obok `coverage_aa_footprint_mean`).
-- **`model_v4.py`:**
-  - `CustomHistologyCNN` — 4 bloki `Conv2d(3×3) → BatchNorm2d → ReLU → MaxPool2d(2×2)` (`32 → 64 → 128 → 64`) bez `AdaptiveAvgPool2d`, `nn.Flatten` ($D = 4096$) oraz głowa MLP (`4096 → 32 → 2`).
-  - `extract_flatten(x)`, `forward_from_flatten(h)`, `get_first_head_weight()` ($W_1 \in \mathbb{R}^{32 \times 4096}$).
-- **`train_v4.py`:**
-  - `set_seed(seed)` i `get_transform(image_size)` — determinizm oraz wspólna normalizacja wejścia do $[-1, 1]$ współdzielona z `cav_v4.py`.
-  - `validate_class_order(...)` — ścisła kontrola zgodności etykiet `ImageFolder` z konfiguracją JSON i checkpointem `.pth`.
-  - `run_training_pipeline(...)` — trening z *Early Stopping*, izolacją logów per `--model-name` oraz pełnym zapisem `seed`, `hyperparameters` i `model_config` w raportach JSON i plikach `.pth`.
-  - `run_eval_only_pipeline(...)` — wczytanie wag z `strict=True`, bez modyfikacji modelu bazowego, z rejestracją `checkpoint_seed`, `checkpoint_trained_on` i kontekstu zaburzeń w `eval_only_<tag>_v4.json`.
-- **`cav_v4.py`:**
-  ```text
-  obraz x ──► conv_blocks ──► Flatten ──► h (4096D) ─┬─► głowa MLP (4096→32→2) ──► logity z_0, z_1  [zamrożona sieć CNN]
-                                                     └─► SingleNeuronCAVProbe  ──► p_CAV in (0, 1)  [uczony 1 neuron CAV]
-  ```
-  - `resolve_concept_pairs(...)` — pobiera definicje par pojęć bezpośrednio z `manifest_v4.json` katalogu pojęć (`--concepts-dir`).
-  - `SingleNeuronCAVProbe` — 1 neuron liniowy $w^\top h + b$ z aktywacją `Sigmoid` lub przeskalowanym `Tanh` (wspólna granica `0.5`, wektor jednostkowy $v_C = w / \|w\|_2$), uczony optymalizatorem `AdamW` przy podziale `80% train / 20% val`.
-  - `compute_filtered_gradients(...)` — filtr poprawnie sklasyfikowanych próbek (z opcją `--include-misclassified`) oraz gradient różnicy logitów $\nabla_h (z_{c_1} - z_{c_0})$ w `float64`.
-  - `train_permuted_label_probes(...)` ($K = 100$ sond permutacyjnych) oraz `compute_head_rowspace_basis(...)` (SVD macierzy $W_1$, pułap $\cos_{\max} = \|P_{\text{Row}(W_1)} v_C\|_2$).
+| **Generator (`generator_v4.py`)** | Dwie warstwy (abstrakcyjny model RGB + renderer OpenCV), wspólny margines `14.0 px`, 3 strumienie `PCG64` i maska binarna `LINE_8`. | Wspólny margines zapobiega zdradzaniu wielkości jąder przez odległość od krawędzi obrazu; osobne strumienie losowe pozwalają dokładać szum i artefakty na identyczny układ komórek; maska `LINE_8` usuwa zawyżanie powierzchni małych jąder przez antyaliasing `LINE_AA`. |
+| **Sieć CNN (`model_v4.py`)** | 4 bloki `Conv2d → BatchNorm2d → ReLU → MaxPool2d` (`32→64→128→64`), brak `AdaptiveAvgPool2d`, `Flatten (4096)` i głowa MLP (`4096→32→2`). | Zachowanie informacji przestrzennej w `Flatten (4096)` umożliwia zarówno wykrywanie cech lokalnych (np. znacznika w rogu), jak i jednoznaczne wpięcie liniowej sondy pojęciowej. |
+| **Trening i ocena (`train_v4.py`)** | Wspólna normalizacja `[-1, 1]`, *Early Stopping*, `strict=True`, `validate_class_order` i izolacja logów per `--model-name`. | Chroni przed rozjazdem statystyk `BatchNorm2d`, cichą zamianą etykiet `ImageFolder` oraz nadpisaniem modelu bazowego podczas treningu modeli skrótowych i wieloziarnowych. |
+| **Sonda XAI (`cav_v4.py`)** | 1 neuron liniowy (`Sigmoid`/`Tanh`, próg `0.5`), podział pojęć `80/20`, gradient różnicy logitów $\nabla_h (z_{c_1}-z_{c_0})$ w `float64`, SVD pułapu $\cos_{\max}$ (`32D`) i test permutacyjny $K=100$. | Różniczkowanie logitów zapobiega zanikaniu gradientu przy pewności bliskiej `1.0`; automatyczny odczyt definicji pojęć z `manifest_v4.json` wyklucza pomyłki konfiguracyjne; test permutacyjny weryfikuje istotność na realnej strukturze aktywacji. |
 
 ---
 
-## 5. Zweryfikowane wyniki bazowe Etapu 1 (`seed = 42`, $\lambda = 40$)
+## 6. Zweryfikowane wyniki bazowe Etapu 1 (`seed = 42`, $\lambda = 40$)
 
 | Nr | Wskaźnik na ekranie / w raporcie | Wynik (Etap 1) | Prosta interpretacja merytoryczna |
 | :-: | :--- | :---: | :--- |
-| **—** | **Skuteczność głównej sieci CNN (`test`)** | **`100.0%`** (`300/300`) | Sieć bez `AdaptiveAvgPool2d` bezbłędnie klasyfikuje oba zbiory na czystym tle (`150/150` poprawnych w klasie `class_1_tumor`, odrzucono błędnych: `0`).* |
+| **—** | **Skuteczność głównej sieci CNN (`test`)** | **`100.0%`** (`300/300`) | Sieć bez `AdaptiveAvgPool2d` bezbłędnie rozróżnia proste preparaty na czystym tle (`150/150` poprawnych w klasie `class_1_tumor`). |
 | **1** | **Trafność neuronu CAV (walidacja 20%)** | **`100.0%`** (`40/40`) | Pojedynczy neuron po warstwie `Flatten` znajduje liniową granicę `0.5` rozdzielającą małe i duże jądra na nieznanych przykładach walidacyjnych. |
-| **2** | **Aktywacja neuronu CAV na zbiorze `test`** | **`1.00` vs `0.00`** | Na niezależnym zbiorze testowym odpowiedź neuronu wynosi średnio `1.00` dla klasy docelowej oraz `0.00` dla klasy referencyjnej (próg `0.50`). |
-| **3** | **Udział obrazów z dodatnim wpływem (`TCAV_Q`)** | **`100.0%`** (`150/150`) | Dla wszystkich 150 obrazów klasy docelowej przesunięcie reprezentacji w kierunku pojęcia „duże jądra” ($v_C$) zwiększa ocenę klasy chorobowej ($\nabla_h \Delta z \cdot v_C > 0$). |
+| **2** | **Aktywacja neuronu CAV na zbiorze `test`** | **`1.00` vs `0.00`** | Na głównym zbiorze testowym odpowiedź neuronu wynosi średnio `1.00` dla klasy chorej oraz `0.00` dla klasy zdrowej (próg `0.50`). |
+| **3** | **Udział obrazów z dodatnim wpływem (`TCAV_Q`)** | **`100.0%`** (`150/150`) | Dla badanych obrazów klasy chorej przesunięcie reprezentacji w kierunku pojęcia „duże jądra” ($v_C$) zwiększa ocenę klasy chorobowej ($\nabla_h \Delta z \cdot v_C > 0$). |
 | **4** | **Siła zgodności kierunkowej (`cos`) i test losowy** | **`+0.261`** (`p = 0.0099`) | Kierunek pojęcia jest statystycznie istotnie zgodny z kierunkiem decyzji sieci, podczas gdy dla $K = 100$ sond z pomieszanymi etykietami średni cosinus wynosi `+0.003`. |
-| **5** | **Zgodność względem maksimum podprzestrzeni 32D** | **`57.5%`** (`cos_max = 0.454`) | Wobec przewężenia 4096-wymiarowej warstwy `Flatten` do 32-wymiarowej głowy MLP uzyskany cosinus osiąga `57.5%` maksymalnego możliwego pułapu dla tego wektora pojęcia. |
+| **5** | **Zgodność względem maksimum podprzestrzeni 32D** | **`57.5%`** (`cos_max = 0.454`) | Wobec przewężenia 4096-wymiarowej warstwy `Flatten` do 32-wymiarowej głowy MLP uzyskany cosinus osiąga `57.5%` maksymalnego pułapu geometrycznego dla tego wektora pojęcia. |
 
-*\*Uwaga metodologiczna dotycząca pokrycia obrazów jądrami: od wersji V4.1 podstawową miarą geometryczną jest dokładny udział powierzchni jąder wyznaczany na masce binarnej `cv2.LINE_8` bez półprzezroczystych krawędzi antyaliasingu (`coverage_exact_mean` w `manifest_v4.json`), natomiast ślad obejmujący obwódkę `cv2.LINE_AA` zapisywany jest pomocniczo jako `coverage_aa_footprint_mean`.*
-
-### Wykresy diagnostyczne w katalogu `logs_v4/`
+### Wykresy diagnostyczne generowane w katalogu `logs_v4/`
 1. **`preview_v4.png`** — siatka podglądowa 2×2 prezentująca wygenerowane obrazy obu klas oraz przykłady ze zbiorów pojęciowych CAV.
    ![Podgląd preparatów V4](logs_v4/preview_v4.png)
 2. **`learning_curves_v4.png`** — przebieg funkcji straty i dokładności (`train` vs `val`) wraz ze znacznikiem optymalnej epoki wybranej przez *Early Stopping*.
