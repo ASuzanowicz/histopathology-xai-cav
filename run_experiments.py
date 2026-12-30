@@ -1082,7 +1082,6 @@ def main() -> None:
         print()
         sep("=")
         print("  PRZEWODNIK PO EKSPERYMENTACH XAI (CAV / TCAV) — HISTOPATOLOGIA SYNTETYCZNA (V4.3)")
-        print("  Praca dyplomowa magisterska | Promotor: dr hab. inż. Marek Kowal, prof. UZ")
         sep("=")
         print("  Wskazówka: Aby przejść ścieżkę badawczą od podstaw, zacznij od opcji [1].")
         print("  Każda opcja wyświetli najpierw dokładne wyjaśnienie i poprosi o potwierdzenie.")
