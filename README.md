@@ -3,8 +3,6 @@
 Repozytorium badawcze do pracy dyplomowej magisterskiej realizowanej na Uniwersytecie Zielonogórskim:
 - **Temat (PL):** *Opracowanie i ocena metod wyjaśniania decyzji sieci neuronowych opartych na pojęciach interpretowalnych w klasyfikacji obrazów histopatologicznych*
 - **Temat (EN):** *Development and Evaluation of Neural Network Decision Explanation Methods Based on Interpretable Concepts for Histopathological Image Classification*
-- **Autor:** [Imię i Nazwisko]
-- **Promotor:** dr hab. inż. Marek Kowal, prof. UZ
 - **Zakres repozytorium:** **Pełna architektura rozwojowa V4.3** — sterowany interaktywnym przewodnikiem potok badawczy obejmujący kontrolę pozytywną (Etap 1), audyt swoistości na 6 pojęciach interpretowalnych (Etap 2A), testy odporności na pojedyncze i łączone zaburzenia obrazu (Etap 2B), detekcję skrótów decyzyjnych w planie kontrfaktycznym $2 \times 2$ (Etap 3) oraz analizę wieloziarnową (`mean ± std`).
 
 ---
